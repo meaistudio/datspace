@@ -293,6 +293,12 @@ const ARCHIVE_PROJECTS = [
         artist: "tiengiungtong", 
         link: "https://janus.trinon.org/", 
         desc: "It‘s a web-based work that exists alongside a limited-edition circular artist’s book. I‘d rather not explain it. Please describe it however you experienced it. I’m curious how you‘ll see it!" 
+    },
+    {   
+        title: "Standalone", 
+        artist: "XMPORT", 
+        link: "/internet-art/standalone/", 
+        desc: "Try stopping Indonesia reserve leak. And kill the devilish parasite by tapping them." 
     }
 ];
 
