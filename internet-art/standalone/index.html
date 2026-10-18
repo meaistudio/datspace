@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>STANDALONE // MSCI RECLASSIFICATION DRAIN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            text-transform: uppercase;
+        }
+
+        :root {
+            --bg: #000000;
+            --fg: #ffffff;
+            --dim: #777777;
+            --faint: #222222;
+            --acid-green: #9fff19;
+            --eva-red: #ff0033;
+        }
+
+        body.inverted {
+            --bg: #ffffff;
+            --fg: #000000;
+            --dim: #888888;
+            --faint: #cccccc;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            color: var(--fg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-family: 'Chivo Mono', monospace;
+            font-weight: 400;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        /* STRICT 9:16 VERTICAL ASPECT RATIO */
+        #viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 56.25vh; /* 100 * 9 / 16 */
+            max-height: 100vh;
+            aspect-ratio: 9 / 16;
+            background-color: var(--bg);
+            border: 1px solid var(--faint);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 10;
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 40;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            opacity: 0.6;
+        }
+
+        /* WELCOME / INTRO SCREEN */
+        #welcome-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--acid-green);
+            color: #000000;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 40px 24px;
+            cursor: pointer;
+            transition: opacity 0.4s ease, visibility 0.4s;
+        }
+
+        .intro-top {
+            font-size: 11px;
+            letter-spacing: 2px;
+            font-weight: 500;
+            text-align: center;
+            border-bottom: 2px solid #000000;
+            padding-bottom: 8px;
+            width: 100%;
+        }
+
+        .intro-center {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .intro-title {
+            font-size: 34px;
+            font-weight: 500;
+            letter-spacing: 6px;
+            line-height: 1;
+        }
+
+        .intro-prompt {
+            font-size: 12px;
+            letter-spacing: 2px;
+            border: 2px solid #000000;
+            padding: 10px 18px;
+            animation: pulse-border 1.5s infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { background: transparent; color: #000000; }
+            50% { background: #000000; color: var(--acid-green); }
+        }
+
+        .intro-bottom {
+            font-size: 10px;
+            line-height: 1.6;
+            letter-spacing: 1px;
+            text-align: center;
+            font-weight: 400;
+            border-top: 1px solid #000000;
+            padding-top: 16px;
+            width: 100%;
+        }
+
+        /* TWO-STAGE CLIMAX MODALS */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.95);
+            color: #ffffff;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            pointer-events: auto;
+        }
+
+        body.inverted .modal-overlay {
+            background: rgba(255, 255, 255, 0.97);
+            color: #000000;
+        }
+
+        .brutalist-box {
+            border: 2px solid currentColor;
+            padding: 28px 20px;
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            box-shadow: 8px 8px 0px currentColor;
+            position: relative;
+            background: var(--bg);
+        }
+
+        .brutalist-box::before {
+            content: "";
+            position: absolute;
+            top: -6px; left: -6px; right: -6px; bottom: -6px;
+            border: 1px dashed currentColor;
+            pointer-events: none;
+        }
+
+        .box-header {
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid currentColor;
+            margin-bottom: 22px;
+        }
+
+        .box-title {
+            font-size: 16px;
+            line-height: 1.5;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            margin-bottom: 26px;
+        }
+
+        .modal-btn {
+            background: transparent;
+            color: currentColor;
+            border: 2px solid currentColor;
+            padding: 16px 20px;
+            font-family: 'Chivo Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 12px;
+            display: block;
+            transition: all 0.1s;
+        }
+
+        .modal-btn:hover, .modal-btn:active {
+            background: currentColor;
+            color: var(--bg);
+        }
+
+        .modal-btn.secondary {
+            font-size: 12px;
+            padding: 14px 16px;
+            border: 1px dashed currentColor;
+            margin-top: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="viewport">
+    <canvas id="game-canvas"></canvas>
+    <div class="scanlines"></div>
+
+    <!-- WELCOMING INTRO PAGE (#9FFF19) -->
+    <div id="welcome-screen">
+        <div class="intro-top">SYSTEM INITIALIZATION // TERMINAL ACCESS</div>
+        <div class="intro-center">
+            <div class="intro-title">STANDALONE</div>
+            <div class="intro-prompt">[ CLICK TO COMMENCE OPERATION ]</div>
+        </div>
+        <div class="intro-bottom">
+            MADE BY XMPORT, RELEASED BY DATSPACE.<br>
+            THIS IS AI-GENERATED GAME, PLAY SOBERLY WITH OPEN HEART.
+        </div>
+    </div>
+
+    <!-- STAGE 1 CLIMAX MODAL: BAIL OUT -->
+    <div class="modal-overlay" id="modal-stage-1">
+        <div class="brutalist-box">
+            <div class="box-header">[ CRITICAL RESERVE EXHAUSTION DETECTED ]</div>
+            <div class="box-title">BAIL OUT THE SYSTEM?</div>
+            <button class="modal-btn" id="btn-bailout-yes">[ YES ]</button>
+        </div>
+    </div>
+
+    <!-- STAGE 2 CLIMAX MODAL: LEADERSHIP -->
+    <div class="modal-overlay" id="modal-stage-2">
+        <div class="brutalist-box">
+            <div class="box-header">[ EXECUTIVE SUCCESSION MANDATE ]</div>
+            <div class="box-title">BE THE NEXT LEADER OF THE NATION?</div>
+            <button class="modal-btn" id="btn-leader-yes">[ YES ]</button>
+            <button class="modal-btn secondary" id="btn-leader-own">[ MAKE MY OWN NATION, COST $0 ]</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * STANDALONE: INDONESIAN CAPITAL FLIGHT
+ * Pure Vanilla Canvas & Procedural Web Audio Engine
+ */
+
+(function () {
+    'use strict';
+
+    // =========================================================================
+    // PROCEDURAL WEB AUDIO SYNTHESIZER
+    // =========================================================================
+    class SoundEngine {
+        constructor() {
+            this.ctx = null;
+            this.initialized = false;
+            this.noiseNode = null;
+            this.filterNode = null;
+            this.gainNode = null;
+            this.droneOsc = null;
+            this.droneGain = null;
+            this.lastAlarmTime = 0;
+        }
+
+        init() {
+            if (this.initialized) {
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                return;
+            }
+
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                // Procedural White Noise Buffer
+                const bufferSize = this.ctx.sampleRate * 2;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                this.noiseNode = this.ctx.createBufferSource();
+                this.noiseNode.buffer = noiseBuffer;
+                this.noiseNode.loop = true;
+
+                // Dynamic Low-Pass Filter
+                this.filterNode = this.ctx.createBiquadFilter();
+                this.filterNode.type = 'lowpass';
+                this.filterNode.frequency.setValueAtTime(350, this.ctx.currentTime);
+
+                this.gainNode = this.ctx.createGain();
+                this.gainNode.gain.setValueAtTime(0.03, this.ctx.currentTime);
+
+                this.noiseNode.connect(this.filterNode);
+                this.filterNode.connect(this.gainNode);
+                this.gainNode.connect(this.ctx.destination);
+                this.noiseNode.start(0);
+
+                // Financial Sub-Drone (55Hz)
+                this.droneOsc = this.ctx.createOscillator();
+                this.droneGain = this.ctx.createGain();
+                this.droneOsc.type = 'triangle';
+                this.droneOsc.frequency.setValueAtTime(55, this.ctx.currentTime);
+                this.droneGain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+                this.droneOsc.connect(this.droneGain);
+                this.droneGain.connect(this.ctx.destination);
+                this.droneOsc.start();
+
+                this.initialized = true;
+            } catch (e) {
+                console.warn('AUDIO ERROR:', e);
+            }
+        }
+
+        resume() {
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        updateHiss(unpatchedRatio, activeCount) {
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                if (activeCount === 0) {
+                    this.gainNode.gain.setTargetAtTime(0.005, now, 0.05);
+                    this.filterNode.frequency.setTargetAtTime(180, now, 0.05);
+                    return;
+                }
+                const targetFreq = 250 + Math.pow(unpatchedRatio, 1.4) * 4200;
+                const targetGain = 0.02 + unpatchedRatio * 0.14;
+                this.filterNode.frequency.setTargetAtTime(targetFreq, now, 0.04);
+                this.gainNode.gain.setTargetAtTime(targetGain, now, 0.04);
+            } catch (err) {}
+        }
+
+        playSealClick() {
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(1100, now);
+                osc.frequency.exponentialRampToValueAtTime(120, now + 0.05);
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.05);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.055);
+            } catch (err) {}
+        }
+
+        playPunch() {
+            // Punch hit on RED siphons
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.09);
+                g.gain.setValueAtTime(0.28, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.095);
+            } catch (err) {}
+        }
+
+        playPurge() {
+            // Purge explosion when RED siphon is killed
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(750, now);
+                osc.frequency.exponentialRampToValueAtTime(25, now + 0.4);
+                g.gain.setValueAtTime(0.35, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.41);
+            } catch (err) {}
+        }
+
+        playEvaSiren() {
+            // Klaxon when red siphon awakens
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(940, now);
+                osc.frequency.setValueAtTime(700, now + 0.08);
+                g.gain.setValueAtTime(0.16, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.17);
+            } catch (err) {}
+        }
+
+        playAlarm() {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            if (now - this.lastAlarmTime < 0.75) return;
+            this.lastAlarmTime = now;
+            try {
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1350, now);
+                osc.frequency.setValueAtTime(980, now + 0.08);
+                g.gain.setValueAtTime(0.1, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            } catch (err) {}
+        }
+
+        playFlush() {
+            if (!this.initialized || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(480, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.8);
+                g.gain.setValueAtTime(0.25, now);
+                g.gain.linearRampToValueAtTime(0.001, now + 0.85);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.85);
+            } catch (err) {}
+        }
+    }
+
+    const audio = new SoundEngine();
+
+    // =========================================================================
+    // CANVAS & VIEWPORT RESOLUTION
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const modal1 = document.getElementById('modal-stage-1');
+    const modal2 = document.getElementById('modal-stage-2');
+    const btnBailoutYes = document.getElementById('btn-bailout-yes');
+    const btnLeaderYes = document.getElementById('btn-leader-yes');
+    const btnLeaderOwn = document.getElementById('btn-leader-own');
+
+    const V_WIDTH = 540;
+    const V_HEIGHT = 960;
+    let dpr = 1;
+    let canvasRect = { left: 0, top: 0, width: V_WIDTH, height: V_HEIGHT };
+
+    function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvasRect = canvas.getBoundingClientRect();
+        canvas.width = Math.round(canvasRect.width * dpr);
+        canvas.height = Math.round(canvasRect.height * dpr);
+    }
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+
+    // =========================================================================
+    // 10 STOCKS ALIGNED: 5 ON LEFT, 5 ON RIGHT (BIGGER BUTTONS)
+    // =========================================================================
+    const BTN_WIDTH = 154;
+    const BTN_HEIGHT = 56;
+    const LEFT_X = 112;
+    const RIGHT_X = 428;
+
+    // 5 Rows of Y coordinates
+    const ROW_Y = [165, 275, 385, 495, 605];
+
+    const STOCK_DEFINITIONS = [
+        // LEFT COLUMN (5 STOCKS)
+        { id: "BBCA",      name: "BANK CENTRAL ASIA",    x: LEFT_X,  y: ROW_Y[0], spawnT: 0.0 },
+        { id: "BMRI",      name: "BANK MANDIRI (BUMN)",  x: LEFT_X,  y: ROW_Y[1], spawnT: 10.0 },
+        { id: "TLKM",      name: "TELKOM INDON (BUMN)",  x: LEFT_X,  y: ROW_Y[2], spawnT: 20.0 },
+        { id: "PERTAMINA", name: "PERTAMINA PERSERO",    x: LEFT_X,  y: ROW_Y[3], spawnT: 30.0 },
+        { id: "ANTM",      name: "ANEKA TAMBANG (BUMN)", x: LEFT_X,  y: ROW_Y[4], spawnT: 42.0 },
+
+        // RIGHT COLUMN (5 STOCKS)
+        { id: "BBRI",      name: "BANK RAKYAT IND (BUMN)",x: RIGHT_X, y: ROW_Y[0], spawnT: 5.0 },
+        { id: "BBNI",      name: "BANK NEGARA IND (BUMN)",x: RIGHT_X, y: ROW_Y[1], spawnT: 15.0 },
+        { id: "ASII",      name: "ASTRA INTERNATIONAL",  x: RIGHT_X, y: ROW_Y[2], spawnT: 25.0 },
+        { id: "PLN",       name: "PLN PERSERO (BUMN)",   x: RIGHT_X, y: ROW_Y[3], spawnT: 36.0 },
+        { id: "IDX",      name: "COMPOSITE IDX",       x: RIGHT_X, y: ROW_Y[4], spawnT: 48.0 }
+    ];
+
+    let standardNodes = [];
+
+    // 2 DEVILISH RED STOCKS (CENTER CORRIDOR, 10X PUNCH REQUIRED)
+    const DEVIL_DEFINITIONS = [
+        { id: "KOP_DES", name: "KOPERASI DESA",          x: 270, y: 275, spawnT: 14.0 },
+        { id: "BGN_MBG", name: "BADAN GIZI NASIONAL",    x: 270, y: 495, spawnT: 32.0 }
+    ];
+
+    let devilNodes = [];
+
+    // =========================================================================
+    // GAME SIMULATION STATE
+    // =========================================================================
+    const GAME_DURATION = 60.0;
+    let gameTime = 0;
+    let reserves = 100.0;
+    let isClimax = false;
+    let isFlushing = false;
+    let flushProgress = 0;
+    let lastTimestamp = 0;
+    let screenShake = 0;
+    let gameActive = false;
+
+    const activePointers = new Map();
+    let particles = [];
+    let tickerLogs = [];
+    let tickerTimer = 0;
+
+    function initGame() {
+        gameTime = 0;
+        reserves = 100.0;
+        isClimax = false;
+        isFlushing = false;
+        flushProgress = 0;
+        screenShake = 0;
+        document.body.classList.remove('inverted');
+        modal1.style.display = 'none';
+        modal2.style.display = 'none';
+
+        // 10 Standard stocks
+        standardNodes = STOCK_DEFINITIONS.map(def => ({
+            id: def.id,
+            name: def.name,
+            x: def.x,
+            y: def.y,
+            w: BTN_WIDTH,
+            h: BTN_HEIGHT,
+            spawnTime: def.spawnT,
+            active: false,
+            held: false,
+            pressure: 0,
+            pulsePhase: Math.random() * Math.PI * 2
+        }));
+
+        // 2 Devil Red Siphons (hp: 10)
+        devilNodes = DEVIL_DEFINITIONS.map(def => ({
+            id: def.id,
+            name: def.name,
+            x: def.x,
+            y: def.y,
+            w: BTN_WIDTH,
+            h: BTN_HEIGHT + 8,
+            spawnTime: def.spawnT,
+            active: false,
+            hp: 10,
+            maxHp: 10,
+            flashTimer: 0,
+            cooldownTimer: 0
+        }));
+
+        particles = [];
+        tickerLogs = [
+            "> SYSTEM ARMED // 10 STATE ENTITIES ENGAGED",
+            "> SURVEILLANCE: MSCI CAPITAL OUTFLOW RATE",
+            "> WARNING: RED COLLATERAL SIPHONS ACTIVE",
+            "> TAP RED HUDS 10X TO PURGE"
+        ];
+    }
+
+    // =========================================================================
+    // USER INPUT HANDLING (MULTI-TOUCH HOLD & RAPID TAP 10X)
+    // =========================================================================
+    function getVirtualPointer(e) {
+        const scaleX = V_WIDTH / canvasRect.width;
+        const scaleY = V_HEIGHT / canvasRect.height;
+        return {
+            x: (e.clientX - canvasRect.left) * scaleX,
+            y: (e.clientY - canvasRect.top) * scaleY
+        };
+    }
+
+    function handlePointerDown(e) {
+        if (!gameActive) return;
+        audio.resume();
+
+        const pt = getVirtualPointer(e);
+        activePointers.set(e.pointerId, pt);
+
+        // Check if tapping on DEVIL RED STOCKS (10X punch)
+        let hitDevil = false;
+        for (const devil of devilNodes) {
+            if (!devil.active) continue;
+            const halfW = devil.w / 2 + 8;
+            const halfH = devil.h / 2 + 8;
+            if (pt.x >= devil.x - halfW && pt.x <= devil.x + halfW &&
+                pt.y >= devil.y - halfH && pt.y <= devil.y + halfH) {
+                
+                hitDevil = true;
+                devil.hp--;
+                devil.flashTimer = 0.12;
+                screenShake = 6;
+                audio.playPunch();
+                if (navigator.vibrate) try { navigator.vibrate(20); } catch (err) {}
+
+                // Blood spark particles
+                for (let k = 0; k < 10; k++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    particles.push({
+                        x: devil.x,
+                        y: devil.y,
+                        vx: Math.cos(ang) * (3 + Math.random() * 4),
+                        vy: Math.sin(ang) * (3 + Math.random() * 4),
+                        life: 0.7,
+                        decay: 0.035,
+                        color: '#ff0033',
+                        size: 4,
+                        token: null
+                    });
+                }
+
+                if (devil.hp <= 0) {
+                    devil.active = false;
+                    devil.cooldownTimer = 15.0; // Cooldown before resurgence
+                    screenShake = 16;
+                    audio.playPurge();
+                    tickerLogs.push(`> [PURGED] DEVIL SIPHON ELIMINATED: ${devil.id}`);
+                    if (tickerLogs.length > 5) tickerLogs.shift();
+                }
+                break;
+            }
+        }
+
+        if (!hitDevil) {
+            checkStandardNodeHolds();
+        }
+    }
+
+    function handlePointerMove(e) {
+        if (!gameActive || !activePointers.has(e.pointerId)) return;
+        const pt = getVirtualPointer(e);
+        activePointers.set(e.pointerId, pt);
+        checkStandardNodeHolds();
+    }
+
+    function handlePointerUp(e) {
+        if (!gameActive) return;
+        activePointers.delete(e.pointerId);
+        checkStandardNodeHolds();
+    }
+
+    function checkStandardNodeHolds() {
+        if (isClimax) return;
+
+        for (const node of standardNodes) {
+            if (!node.active) continue;
+            let touching = false;
+            const halfW = node.w / 2 + 6;
+            const halfH = node.h / 2 + 6;
+
+            for (const [_, pt] of activePointers) {
+                if (pt.x >= node.x - halfW && pt.x <= node.x + halfW &&
+                    pt.y >= node.y - halfH && pt.y <= node.y + halfH) {
+                    touching = true;
+                    break;
+                }
+            }
+
+            if (touching) {
+                if (!node.held) {
+                    node.held = true;
+                    audio.playSealClick();
+                    if (navigator.vibrate) try { navigator.vibrate(15); } catch (err) {}
+                }
+            } else {
+                node.held = false;
+            }
+        }
+    }
+
+    canvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
+    canvas.addEventListener('pointermove', handlePointerMove, { passive: false });
+    canvas.addEventListener('pointerup', handlePointerUp, { passive: false });
+    canvas.addEventListener('pointercancel', handlePointerUp, { passive: false });
+    canvas.addEventListener('pointerleave', handlePointerUp, { passive: false });
+
+    // START GAME FROM WELCOME PAGE
+    welcomeScreen.addEventListener('click', () => {
+        audio.init();
+        audio.resume();
+        welcomeScreen.style.opacity = '0';
+        welcomeScreen.style.visibility = 'hidden';
+        gameActive = true;
+        initGame();
+    });
+
+    // =========================================================================
+    // DEBRIS PARTICLES (1-BIT TOKENS)
+    // =========================================================================
+    const DEBRIS_TOKENS = ["$IDR", "-4.8%", "MSCI", "OUTFLOW", "DUMP", "EXIT-EM", "RUN", "DIVEST", "SELL", "DRAIN"];
+
+    function spawnStandardParticle(node) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.4 + Math.random() * 3.2;
+        const isText = Math.random() > 0.45;
+        const token = DEBRIS_TOKENS[Math.floor(Math.random() * DEBRIS_TOKENS.length)];
+
+        particles.push({
+            x: node.x,
+            y: node.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1.0,
+            decay: 0.02 + Math.random() * 0.02,
+            color: '#ffffff',
+            size: 3 + Math.floor(Math.random() * 3),
+            token: isText ? token : null
+        });
+    }
+
+    function spawnDevilSuction(devil) {
+        // Red inward suction lines
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 55 + Math.random() * 45;
+        const speed = 2.2 + Math.random() * 2.0;
+
+        particles.push({
+            x: devil.x + Math.cos(angle) * dist,
+            y: devil.y + Math.sin(angle) * dist,
+            vx: -Math.cos(angle) * speed,
+            vy: -Math.sin(angle) * speed,
+            life: 0.8,
+            decay: 0.025,
+            color: '#ff0033',
+            size: 3,
+            token: Math.random() > 0.6 ? "SIPHON" : null
+        });
+    }
+
+    function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt * 60;
+            p.y += p.vy * dt * 60;
+            p.life -= p.decay * dt * 60;
+            if (p.life <= 0 || p.x < 0 || p.x > V_WIDTH || p.y < 0 || p.y > V_HEIGHT) {
+                particles.splice(i, 1);
+            }
+        }
+    }
+
+    // =========================================================================
+    // TERMINAL LOGS
+    // =========================================================================
+    const RANDOM_LOGS = [
+        "FOREIGN INSTITUTIONAL OUTFLOW: BBCA -$180M",
+        "MSCI WEIGHT DOWNGRADE IMMINENT // EXCLUSION CUTOFF",
+        "BANK INDONESIA INTERVENTION RUNOFF CRITICAL",
+        "DEVIL COLLATERAL 'KOP_DES' SIPHONING LIQUIDITY",
+        "STATE ENTERPRISE PLUG FAILURE: PERTAMINA + PLN",
+        "YIELD ON 10Y INDONESIA SOVEREIGN +42 BPS",
+        "RUPIAH CROSSING PSYCHOLOGICAL CEILING 17,400",
+        "BGN_MBG DRAINING EMERGENCY RESERVE SUBSIDY"
+    ];
+
+    function updateTicker(dt) {
+        tickerTimer += dt;
+        if (tickerTimer >= 3.2) {
+            tickerTimer = 0;
+            const log = `> ${RANDOM_LOGS[Math.floor(Math.random() * RANDOM_LOGS.length)]}`;
+            tickerLogs.push(log);
+            if (tickerLogs.length > 5) tickerLogs.shift();
+        }
+    }
+
+    // =========================================================================
+    // MAIN SIMULATION LOOP (EXACTLY 60.0 SECONDS TIMELINE)
+    // =========================================================================
+    function update(dt) {
+        if (!gameActive) return;
+
+        if (isFlushing) {
+            flushProgress += dt * 1.5;
+            if (flushProgress >= 1.0) {
+                initGame();
+            }
+            return;
+        }
+
+        if (isClimax) return;
+
+        gameTime += dt;
+        if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+
+        // Spawn 10 standard stock nodes
+        standardNodes.forEach(node => {
+            if (!node.active && gameTime >= node.spawnTime) {
+                node.active = true;
+                tickerLogs.push(`> [RUPTURE ALERT] NODE LEAKING: ${node.id}`);
+                if (tickerLogs.length > 5) tickerLogs.shift();
+            }
+        });
+
+        // Spawn and manage 2 Devil Red Siphons
+        devilNodes.forEach(devil => {
+            if (!devil.active) {
+                if (devil.cooldownTimer > 0) {
+                    devil.cooldownTimer -= dt;
+                } else if (gameTime >= devil.spawnTime) {
+                    devil.active = true;
+                    devil.hp = devil.maxHp;
+                    audio.playEvaSiren();
+                    tickerLogs.push(`> [EMERGENCY] DEVIL SIPHON ACTIVE: ${devil.id}`);
+                    if (tickerLogs.length > 5) tickerLogs.shift();
+                }
+            } else {
+                if (devil.flashTimer > 0) devil.flashTimer -= dt;
+                if (Math.random() < 0.6 && particles.length < 280) {
+                    spawnDevilSuction(devil);
+                }
+            }
+        });
+
+        // Unpatched leaks count
+        let unpatchedCount = 0;
+        let activeCount = 0;
+
+        standardNodes.forEach(node => {
+            if (node.active) {
+                activeCount++;
+                node.pulsePhase += dt * 6;
+                if (!node.held) {
+                    unpatchedCount++;
+                    node.pressure = Math.min(node.pressure + dt * 0.7, 2.0);
+                    if (Math.random() < 0.65 && particles.length < 280) {
+                        spawnStandardParticle(node);
+                    }
+                } else {
+                    node.pressure = Math.max(node.pressure - dt * 2.0, 0);
+                }
+            }
+        });
+
+        let activeDevils = 0;
+        devilNodes.forEach(devil => {
+            if (devil.active) activeDevils++;
+        });
+
+        // Reserve Drain Math: Paced to 60.0s deadline
+        const normalizedTime = Math.min(gameTime / GAME_DURATION, 1.0);
+        const baseDrain = 0.95 + normalizedTime * 0.75;
+        const leakDrain = (unpatchedCount * 0.17) + (activeDevils * 0.42);
+        const totalDrainPerSec = (baseDrain + leakDrain);
+
+        reserves = Math.max(0, reserves - totalDrainPerSec * dt);
+
+        // Audio hiss modulation
+        const unpatchedRatio = activeCount > 0 ? (unpatchedCount / activeCount) : 0;
+        audio.updateHiss(unpatchedRatio, activeCount);
+
+        if (reserves < 28.0) {
+            audio.playAlarm();
+        }
+
+        updateParticles(dt);
+        updateTicker(dt);
+
+        // Climax Trigger: Exactly 60s or reserves hit 0%
+        if (gameTime >= GAME_DURATION || reserves <= 0) {
+            triggerClimax();
+        }
+    }
+
+    function triggerClimax() {
+        isClimax = true;
+        gameTime = GAME_DURATION;
+        reserves = 0;
+        document.body.classList.add('inverted');
+        activePointers.clear();
+        modal1.style.display = 'flex';
+        audio.playAlarm();
+    }
+
+    // =========================================================================
+    // GRAPHICAL RENDERING (ALL UPPERCASE & NO BOLD FONTS)
+    // =========================================================================
+    function draw() {
+        ctx.save();
+        ctx.scale(dpr * (canvasRect.width / V_WIDTH), dpr * (canvasRect.height / V_HEIGHT));
+
+        if (screenShake > 0) {
+            const rx = (Math.random() - 0.5) * screenShake;
+            const ry = (Math.random() - 0.5) * screenShake;
+            ctx.translate(rx, ry);
+        }
+
+        const fg = isClimax ? '#000000' : '#ffffff';
+        const bg = isClimax ? '#ffffff' : '#000000';
+        const dim = isClimax ? '#777777' : '#888888';
+        const faint = isClimax ? '#cccccc' : '#222222';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+        // 1. TOP HEADER & TELEMETRY
+        drawTopTelemetry(fg, dim, faint);
+
+        // 2. CENTRAL BACKGROUND GRID & CORRIDOR
+        drawBackgroundGrids(fg, faint);
+
+        // 3. PARTICLES & FINANCIAL STRINGS
+        drawParticles();
+
+        // 4. TEN BIG STOCK BUTTONS (5 LEFT, 5 RIGHT)
+        drawStandardStocks(fg, bg, dim);
+
+        // 5. TWO DEVILISH RED STOCKS (KOP_DES & BGN_MBG, 10X PUNCH)
+        drawDevilStocks(bg);
+
+        // 6. BOTTOM TELEMETRY TICKER
+        drawBottomTerminal(fg, dim, faint);
+
+        // 7. BOTTOM-RIGHT WANING INDICATOR
+        drawBottomRightWaning(fg, bg);
+
+        // 8. SCREEN RESTRUCTURING FLUSH SWEEP
+        if (isFlushing) {
+            drawFlushSweep(fg, bg);
+        }
+
+        ctx.restore();
+    }
+
+    function drawTopTelemetry(fg, dim, faint) {
+        // Calibrated ruler notches on top
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(12, 28);
+        ctx.lineTo(V_WIDTH - 12, 28);
+        ctx.stroke();
+
+        ctx.fillStyle = fg;
+        ctx.font = '400 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'center';
+
+        const step = (V_WIDTH - 24) / 10;
+        for (let i = 0; i <= 10; i++) {
+            const x = 12 + i * step;
+            ctx.beginPath();
+            ctx.moveTo(x, 28);
+            ctx.lineTo(x, 20);
+            ctx.stroke();
+            ctx.fillText((i * 10).toString(), x, 16);
+        }
+
+        // Live Runtime Clock
+        const secs = Math.floor(gameTime);
+        const ms = Math.floor((gameTime % 1) * 1000);
+        const clockStr = `T+00:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')} / 01:00.000`;
+
+        ctx.font = '400 11px "Chivo Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(clockStr, V_WIDTH - 16, 44);
+
+        // FX Reserves Title & Value
+        ctx.textAlign = 'left';
+        ctx.font = '400 11px "Chivo Mono", monospace';
+        ctx.fillText(`FX RESERVES [BANK INDONESIA]`, 16, 44);
+
+        const currentUSD = (137.2 * (reserves / 100)).toFixed(2);
+        ctx.font = '500 14px "Chivo Mono", monospace';
+        ctx.fillText(`$${currentUSD}B USD`, 16, 62);
+
+        // Segmented brutalist gauge
+        const barX = 16;
+        const barY = 68;
+        const barW = V_WIDTH - 32;
+        const barH = 12;
+
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(barX, barY, barW, barH);
+
+        const totalSegments = 28;
+        const filledSegments = Math.round((reserves / 100) * totalSegments);
+        const segW = (barW - 4) / totalSegments;
+
+        ctx.fillStyle = fg;
+        for (let s = 0; s < filledSegments; s++) {
+            ctx.fillRect(barX + 2 + s * segW, barY + 2, segW - 1, barH - 4);
+        }
+    }
+
+    function drawBackgroundGrids(fg, faint) {
+        ctx.strokeStyle = faint;
+        ctx.lineWidth = 1;
+
+        // Central vertical axis
+        ctx.beginPath();
+        ctx.moveTo(V_WIDTH / 2, 92);
+        ctx.lineTo(V_WIDTH / 2, V_HEIGHT - 170);
+        ctx.stroke();
+
+        ctx.font = '400 9px "Chivo Mono", monospace';
+        ctx.fillStyle = faint;
+        ctx.textAlign = 'center';
+        ctx.fillText("JAKARTA CAPITAL CORRIDOR // 10 STATE ENTITIES", V_WIDTH / 2, 104);
+    }
+
+    function drawParticles() {
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            ctx.fillStyle = p.color;
+            if (p.token) {
+                ctx.font = '400 9px "Chivo Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(p.token, Math.round(p.x), Math.round(p.y));
+            } else {
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+            }
+        }
+    }
+
+    function drawStandardStocks(fg, bg, dim) {
+        standardNodes.forEach(node => {
+            const halfW = node.w / 2;
+            const halfH = node.h / 2;
+
+            if (!node.active) {
+                // Dormant stock box
+                ctx.strokeStyle = dim;
+                ctx.setLineDash([3, 3]);
+                ctx.strokeRect(node.x - halfW, node.y - halfH, node.w, node.h);
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = dim;
+                ctx.font = '500 13px "Chivo Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(node.id, node.x, node.y + 1);
+
+                ctx.font = '400 8px "Chivo Mono", monospace';
+                ctx.fillText(node.name.substring(0, 18), node.x, node.y + 14);
+                return;
+            }
+
+            if (node.held) {
+                // SEALED STATE: Tight solid crosshair & inverted box
+                ctx.fillStyle = fg;
+                ctx.fillRect(node.x - halfW, node.y - halfH, node.w, node.h);
+
+                ctx.fillStyle = bg;
+                ctx.font = '500 13px "Chivo Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(`[ + ] ${node.id}`, node.x, node.y + 1);
+
+                ctx.font = '400 9px "Chivo Mono", monospace';
+                ctx.fillText("SEALED // PLUGGED", node.x, node.y + 15);
+
+                // Containment border
+                ctx.strokeStyle = fg;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(node.x - halfW - 4, node.y - halfH - 4, node.w + 8, node.h + 8);
+            } else {
+                // RUPTURING LEAK STATE: Big prominent button with shaking frame
+                const shakeX = (Math.random() - 0.5) * 3 * node.pressure;
+                const shakeY = (Math.random() - 0.5) * 3 * node.pressure;
+                const nx = node.x + shakeX;
+                const ny = node.y + shakeY;
+
+                // Pulsing outer bracket
+                const pulseR = Math.sin(node.pulsePhase) * 4;
+                ctx.strokeStyle = fg;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(nx - halfW - 3 - pulseR, ny - halfH - 3 - pulseR, node.w + 6 + pulseR * 2, node.h + 6 + pulseR * 2);
+
+                // Core box
+                ctx.fillStyle = bg;
+                ctx.fillRect(nx - halfW, ny - halfH, node.w, node.h);
+                ctx.strokeStyle = fg;
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(nx - halfW, ny - halfH, node.w, node.h);
+
+                ctx.fillStyle = fg;
+                ctx.font = '500 14px "Chivo Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(node.id, nx, ny - 2);
+
+                ctx.font = '400 8px "Chivo Mono", monospace';
+                ctx.fillText(node.name.substring(0, 18), nx, ny + 12);
+
+                ctx.font = '400 8px "Chivo Mono", monospace';
+                ctx.fillText("HOLD TO PLUG", nx, ny - halfH - 6);
+            }
+        });
+    }
+
+    function drawDevilStocks(bg) {
+        devilNodes.forEach(devil => {
+            if (!devil.active) return;
+
+            const isFlashing = devil.flashTimer > 0;
+            const evaColor = isFlashing ? '#ffffff' : '#ff0033';
+
+            const nx = devil.x + (isFlashing ? (Math.random() - 0.5) * 6 : 0);
+            const ny = devil.y + (isFlashing ? (Math.random() - 0.5) * 6 : 0);
+            const halfW = devil.w / 2;
+            const halfH = devil.h / 2;
+
+            // INSTRUCTION ABOVE RED STOCK: ABORT ABORT ABORT
+            ctx.fillStyle = evaColor;
+            ctx.font = '500 11px "Chivo Mono", monospace';
+            ctx.textAlign = 'center';
+            const blink = Math.floor(Date.now() / 180) % 2 === 0;
+            if (blink) {
+                ctx.fillText("ABORT ABORT ABORT", nx, ny - halfH - 10);
+            } else {
+                ctx.fillText("[ ABORT // ABORT // ABORT ]", nx, ny - halfH - 10);
+            }
+
+            // Core warning container
+            ctx.fillStyle = bg;
+            ctx.fillRect(nx - halfW, ny - halfH, devil.w, devil.h);
+
+            ctx.strokeStyle = evaColor;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(nx - halfW, ny - halfH, devil.w, devil.h);
+
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 2]);
+            ctx.strokeRect(nx - halfW - 4, ny - halfH - 4, devil.w + 8, devil.h + 8);
+            ctx.setLineDash([]);
+
+            // Label
+            ctx.fillStyle = evaColor;
+            ctx.font = '500 14px "Chivo Mono", monospace';
+            ctx.fillText(devil.id, nx, ny - 6);
+
+            ctx.font = '400 9px "Chivo Mono", monospace';
+            ctx.fillText("SIPHONING RESERVES", nx, ny + 6);
+
+            // 10-Segment Health / Integrity Bar (Punch 10x to destroy)
+            const hpWidth = devil.w - 24;
+            const hpX = nx - hpWidth / 2;
+            const hpY = ny + 12;
+            ctx.strokeRect(hpX, hpY, hpWidth, 8);
+
+            const segW = hpWidth / devil.maxHp;
+            ctx.fillStyle = evaColor;
+            for (let h = 0; h < devil.hp; h++) {
+                ctx.fillRect(hpX + 1 + h * segW, hpY + 1, segW - 2, 6);
+            }
+
+            ctx.font = '400 8px "Chivo Mono", monospace';
+            ctx.fillText(`PUNCH 10X TO KILL: [ ${devil.hp} / 10 ]`, nx, ny + halfH + 14);
+        });
+    }
+
+    function drawBottomTerminal(fg, dim, faint) {
+        const termY = V_HEIGHT - 145;
+
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(14, termY);
+        ctx.lineTo(V_WIDTH - 14, termY);
+        ctx.stroke();
+
+        ctx.fillStyle = dim;
+        ctx.font = '400 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText("SURVEILLANCE TERMINAL // MSCI OUTFLOW PROTOCOL", 16, termY - 6);
+
+        // Terminal text logs
+        ctx.font = '400 11px "Chivo Mono", monospace';
+        for (let i = 0; i < tickerLogs.length; i++) {
+            ctx.fillStyle = i === tickerLogs.length - 1 ? fg : dim;
+            ctx.fillText(tickerLogs[i], 16, termY + 18 + i * 18);
+        }
+
+        // Terminal block cursor
+        if (Math.floor(Date.now() / 320) % 2 === 0) {
+            ctx.fillStyle = fg;
+            ctx.fillRect(V_WIDTH - 220, termY + 18 + (tickerLogs.length - 1) * 18 - 8, 7, 10);
+        }
+    }
+
+    function drawBottomRightWaning(fg, bg) {
+        // Dedicated Waning Gauge on the Bottom Right
+        const bx = V_WIDTH - 180;
+        const by = V_HEIGHT - 95;
+        const bw = 165;
+        const bh = 75;
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.fillStyle = fg;
+        ctx.font = '400 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText("RESERVE WANING", bx + 10, by + 18);
+
+        const isPanic = reserves < 30.0;
+        const warnBlink = isPanic && Math.floor(Date.now() / 250) % 2 === 0;
+
+        ctx.fillStyle = warnBlink ? '#ff0033' : fg;
+        ctx.font = '500 16px "Chivo Mono", monospace';
+        ctx.fillText(`[ ${reserves.toFixed(1)}% ]`, bx + 10, by + 40);
+
+        // Circular Waning Gauge
+        const cx = bx + bw - 30;
+        const cy = by + 34;
+        const r = 16;
+
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Shaded waning crescent
+        const phaseRatio = (100 - reserves) / 100;
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
+        ctx.lineTo(cx + Math.cos(phaseRatio * Math.PI) * r, cy);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = '400 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'left';
+        let statusStr = "STABLE";
+        if (reserves < 70) statusStr = "ELEVATED";
+        if (reserves < 40) statusStr = "WANING DRAIN";
+        if (reserves < 20) statusStr = "CRITICAL RUNOFF";
+        ctx.fillText(`STATUS: ${statusStr}`, bx + 10, by + 60);
+    }
+
+    function drawFlushSweep(fg, bg) {
+        const sweepY = flushProgress * V_HEIGHT;
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, 0, V_WIDTH, sweepY);
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, sweepY - 16, V_WIDTH, 16);
+
+        ctx.font = '400 13px "Chivo Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText("[ SYSTEM FLUSH IN PROGRESS ]", V_WIDTH / 2, Math.max(sweepY - 35, 40));
+    }
+
+    // =========================================================================
+    // TWO-STAGE CLIMAX INTERACTION
+    // =========================================================================
+
+    // Stage 1: "BAIL OUT THE SYSTEM?" -> [ YES ]
+    btnBailoutYes.addEventListener('click', () => {
+        audio.playSealClick();
+        modal1.style.display = 'none';
+        modal2.style.display = 'flex';
+    });
+
+    // Stage 2: "BE THE NEXT LEADER OF THE NATION?" -> [ YES ]
+    btnLeaderYes.addEventListener('click', () => {
+        modal2.style.display = 'none';
+        isFlushing = true;
+        flushProgress = 0;
+        audio.playFlush();
+    });
+
+    // Stage 2 Alternate: "[ MAKE MY OWN NATION, COST $0 ]"
+    btnLeaderOwn.addEventListener('click', () => {
+        modal2.style.display = 'none';
+        isFlushing = true;
+        flushProgress = 0;
+        audio.playFlush();
+        tickerLogs.push("> NEW SOVEREIGNTY FORMED: COST $0.00");
+        tickerLogs.push("> DEBT LIMIT: ZERO // MONETARY RESET 100%");
+    });
+
+    // =========================================================================
+    // ANIMATION RAF LOOP
+    // =========================================================================
+    function tick(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(tick);
+    }
+
+    resize();
+    requestAnimationFrame(tick);
+
+})();
+</script>
+</body>
+</html>
