@@ -521,7 +521,7 @@ function buttonHTML(btn, i) {
 const DOCUMENTATION_ARCHIVE = {
     "dats_in1": {
         parentProgram: "DATS_IN",
-        title: "DATs_In1 — Live Code'MAS Music",
+        title: "DATs_In1 — Live Code'MAS Music <br>081226",
         date: "December 8, 2026",
         location: "MEAI Studio",
         manifesto: "DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
@@ -1140,7 +1140,7 @@ if (currentTab === "HOME") {
                 <div class="sub-prog-events">
                     <h2>Sessions</h2>
                     <div class="sub-prog-list">
-                        <span class="sub-prog-link" onclick="viewDocumentation('dats_in1')">DATs_In1 — Lab Session</span>
+                        <span class="sub-prog-link" onclick="viewDocumentation('dats_in1')">DATs_In1 — Live Code'MAS Music 081226</span>
                     </div>
                 </div>
             </div>
