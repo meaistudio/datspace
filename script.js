@@ -521,13 +521,13 @@ function buttonHTML(btn, i) {
 const DOCUMENTATION_ARCHIVE = {
     "dats_in1": {
         parentProgram: "DATS_IN",
-        title: "DATs_In1 — Lab Session",
-        date: "Coming Soon, 2026",
+        title: "DATs_In1 — Live Code'MAS Music",
+        date: "December 8, 2026",
         location: "MEAI Studio",
-        manifesto: "This session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
-        media: ["dats.png"] 
+        manifesto: "DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
+        media: [],
+        autoMedia: { folder: "DATs_In/DATs_In1/Documentation", prefix: "img", ext: "webp" }
     },
-
     "dats_out1": {
         parentProgram: "DATS_OUT",
         title: "DATs_Out1 — BYOB 140226",
