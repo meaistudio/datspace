@@ -503,7 +503,7 @@ const DOCUMENTATION_ARCHIVE = {
         title: "DATs_In1 — Live Code'MAS Music <br>081226",
         date: "December 8, 2026",
         location: "MEAI Studio",
-        manifesto: "DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
+        manifesto: "Live Coding Music Performance <br><br> DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
         media: Array.from({ length: 36 }, (_, i) => `DATs_In/DATs_In1/Documentation/img${i + 1}.webp`)
     },
     "dats_out1": {
@@ -756,16 +756,33 @@ const DOCUMENTATION_ARCHIVE = {
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
+/* Resolusi kanvas selalu = ukuran layar × devicePixelRatio.
+   Di iPhone ukuran layar bisa berubah tanpa event "resize" (toolbar Safari
+   muncul/hilang, kembali dari tab lain, zoom teks), jadi draw() juga
+   mengecek setiap frame lewat canvasNeedsResize(). */
+let canvasDpr = 0, canvasCssW = 0, canvasCssH = 0;
+
 function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    canvas.style.width = window.innerWidth + "px";
-    canvas.style.height = window.innerHeight + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    canvasDpr = dpr; canvasCssW = w; canvasCssH = h;
+}
+
+function canvasNeedsResize() {
+    return canvasCssW !== window.innerWidth
+        || canvasCssH !== window.innerHeight
+        || canvasDpr !== (window.devicePixelRatio || 1);
 }
 
 window.addEventListener("resize", resizeCanvas);
+window.addEventListener("orientationchange", resizeCanvas);
+window.addEventListener("pageshow", resizeCanvas);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
 /* Pola dither 2x2 (checker putih-hitam) untuk kotak glitch saat transisi */
@@ -1418,6 +1435,8 @@ function prevLightboxImage(e) {
 /* 5. GENERATIVE CANVAS DRAW ENGINE                         */
 /* ======================================================== */
 function draw() {
+    if (canvasNeedsResize()) resizeCanvas();
+
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
