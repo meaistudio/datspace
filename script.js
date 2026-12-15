@@ -525,8 +525,7 @@ const DOCUMENTATION_ARCHIVE = {
         date: "December 8, 2026",
         location: "MEAI Studio",
         manifesto: "DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
-        media: [],
-        autoMedia: { folder: "DATs_In/DATs_In1/Documentation", prefix: "img", ext: "webp" }
+        media: Array.from({ length: 26 }, (_, i) => `DATs_In/DATs_In1/documentation/${i + 1}.webp`)
     },
     "dats_out1": {
         parentProgram: "DATS_OUT",
