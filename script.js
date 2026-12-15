@@ -1990,14 +1990,14 @@ const WI_SCENES = [
                 wiK(c, "datspace.club", W + 20 - t * (p ? 1900 : 2600), cy + 12, p ? 240 : 360, "#fff", { align: "left", bold: false });
             } else if (p) {
                 wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 60, wiFitSize(c, "datspace.club", 68, W - 60), "#fff", { bold: false });
-                wiType(c, "a creative exploration space", t, 1.6, cx, cy + 30, 22, { align: "center", cps: 40 });
-                wiType(c, "under MEAI STUDIO", t, 2.3, cx, cy + 62, 22, { align: "center", cps: 40 });
-                wiType(c, "audiovisual // net-art", t, 2.8, cx, cy + 114, 19, { align: "center", cps: 45 });
-                wiType(c, "generative // live set", t, 3.2, cx, cy + 142, 19, { align: "center", cps: 45, cursor: true });
+                wiType(c, "a creative exploration space", t, 1.4, cx, cy + 30, 22, { align: "center", cps: 45 });
+                wiType(c, "under MEAI STUDIO", t, 2.0, cx, cy + 62, 22, { align: "center", cps: 45 });
+                wiType(c, "audiovisual // net-art", t, 2.4, cx, cy + 114, 19, { align: "center", cps: 50 });
+                wiType(c, "generative // live set", t, 2.8, cx, cy + 142, 19, { align: "center", cps: 50 });
             } else {
                 wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 50, wiFitSize(c, "datspace.club", 110, W - 120), "#fff", { bold: false });
                 wiType(c, "a creative exploration space under MEAI STUDIO", t, 1.6, cx, cy + 48, 18, { align: "center", cps: 45 });
-                wiType(c, "audiovisual // net-art // generative // live set", t, 2.3, cx, cy + 80, 16, { align: "center", cps: 45, cursor: true });
+                wiType(c, "audiovisual // net-art // generative // live set", t, 2.3, cx, cy + 80, 16, { align: "center", cps: 50 });
             }
         }
     }
