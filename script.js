@@ -1984,7 +1984,10 @@ function wiInjectStyle() {
     font-family: var(--font); font-size: 13px; letter-spacing: 0.5px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.wi-canvas { display: block; background: #000; border-bottom: 1px solid var(--ink, #fff); image-rendering: pixelated; cursor: pointer; }
+.content.home-motion .wi-canvas {
+    position: static; top: auto; left: auto; z-index: auto;
+    display: block; background: #000; border-bottom: 1px solid var(--ink, #fff); image-rendering: pixelated; cursor: pointer;
+}
 .wi-controls { display: flex; align-items: center; gap: 6px; padding: 8px; }
 .wi-controls button {
     font-family: var(--font); font-size: 13px; line-height: 1; padding: 6px 10px;
