@@ -954,27 +954,10 @@ if (currentTab === "HOME") {
 
                 homeExpanded = true;
                 showTitle = false;
-                
-                // Langsung ubah class dan isi teks tanpa timeout / delay
-                content.className = "content home-desc";
-                playDitherTransition();
-                content.innerHTML = `
-                DATs (Data Space) is a creative exploration space under Meai Studio, 
-                born from the need for a playground and a testing ground. 
-                At DATs, data, sound, and light are deconstructed, played with, 
-                and reassembled into works that are constantly in motion.
-                <br><br>
-                This space becomes a meeting point where visual artists, 
-                experimental audio practitioners, and audiovisual creators 
-                come together within one ecosystem.
-                <br><br>
-                The process at DATs is closely tied to experimentation, 
-                trial and error, and noise as an essential part of artistic practice.
-                <br><br>
-                Through visual mapping and audiovisual performances, 
-                DATs encourages the emergence of new visual languages 
-                while building an alternative creative ecosystem in Bali.
-                `;
+
+                /* Layar lebar: motion graphic. HP / reduced-motion: teks README. */
+                if (canPlayWhatIsMotion()) openWhatIsMotion();
+                else showHomeReadme();
             };
         }
     }
@@ -1642,3 +1625,527 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 draw();
+
+/* ======================================================== */
+/* 9. WHAT IS DATSPACE — MOTION GRAPHIC (desktop)           */
+/* ======================================================== */
+/* Di layar lebar, //WHAT IS DATSPACE membuka jendela
+   C:\DATS\WHAT_IS.EXE berisi motion graphic 1-bit:
+   gaya ticker / specimen huruf mono: DATs raksasa,
+   tabel kunci → nilai, deskripsi README per paragraf
+   (WHAT / WHO / HOW / WHY), indeks DATSPACE yang zoom out,
+   lalu datspace.club.
+   Isinya diambil dari data situs ini sendiri: README,
+   ARCHIVE_PROJECTS + COLLABORATION_PROJECTS (karya).
+   Di HP / reduced-motion: tetap tampil teks README.        */
+
+const HOME_README_HTML = `
+    DATs (Data Space) is a creative exploration space under Meai Studio,
+    born from the need for a playground and a testing ground.
+    At DATs, data, sound, and light are deconstructed, played with,
+    and reassembled into works that are constantly in motion.
+    <br><br>
+    This space becomes a meeting point where visual artists,
+    experimental audio practitioners, and audiovisual creators
+    come together within one ecosystem.
+    <br><br>
+    The process at DATs is closely tied to experimentation,
+    trial and error, and noise as an essential part of artistic practice.
+    <br><br>
+    Through visual mapping and audiovisual performances,
+    DATs encourages the emergence of new visual languages
+    while building an alternative creative ecosystem in Bali.
+`;
+
+const WI = {
+    W: 960, H: 540,
+    cv: null, ctx: null, off: null, octx: null,
+    k: 1, raf: 0, last: 0,
+    t: 0, scene: 0, playing: true, ended: false, sound: true,
+    pat: [], patK: [], opat: [], ui: null, rows: null
+};
+
+function canPlayWhatIsMotion() {
+    return !!window.matchMedia
+        && window.matchMedia("(min-width: 900px) and (min-height: 600px)").matches
+        && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function showHomeReadme() {
+    stopWhatIsMotion();
+    content.className = "content home-desc";
+    playDitherTransition();
+    content.innerHTML = HOME_README_HTML;
+}
+
+/* ---------- pola dither (Bayer 4x4, 17 tingkat) ---------- */
+function wiMakePatterns(c, color = "#fff") {
+    const m = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const out = [];
+    for (let lv = 0; lv <= 16; lv++) {
+        const tile = document.createElement("canvas");
+        tile.width = 4; tile.height = 4;
+        const t = tile.getContext("2d");
+        t.fillStyle = color;
+        for (let i = 0; i < 16; i++) if (m[i] < lv) t.fillRect(i % 4, (i / 4) | 0, 1, 1);
+        out.push(c.createPattern(tile, "repeat"));
+    }
+    return out;
+}
+
+/* ---------- helper gambar ---------- */
+const WI_FONT = 'Consolas, "Courier New", monospace';
+const wiFont = (size, bold) => `${bold ? "bold " : ""}${size}px ${WI_FONT}`;
+const wiClamp = (v) => Math.max(0, Math.min(1, v));
+const wiEase = (v) => 1 - Math.pow(1 - wiClamp(v), 3);
+/* muncul/hilang bertahap 25-50-75-100% seperti animasi dither situs */
+const wiStep = (v) => Math.floor(wiClamp(v) * 4 + 1e-6) / 4;
+
+function wiText(c, s, x, y, size, o = {}) {
+    c.font = wiFont(size, o.bold);
+    c.fillStyle = o.color || "#fff";
+    c.textAlign = o.align || "left";
+    c.textBaseline = o.base || "middle";
+    c.fillText(s, x, y);
+}
+
+/* teks diketik; posisi dihitung dari teks utuh supaya tidak bergeser */
+function wiType(c, s, t, start, x, y, size, o = {}) {
+    if (t < start) return;
+    const n = Math.floor((t - start) * (o.cps || 32));
+    let shown = s.slice(0, n);
+    if (n < s.length || (o.cursor && Math.floor(t * 2) % 2 === 0)) shown += "_";
+    c.font = wiFont(size, o.bold);
+    let left = x;
+    if (o.align === "center") left = x - c.measureText(s).width / 2;
+    wiText(c, shown, left, y, size, { ...o, align: "left" });
+}
+
+/* gambar sesuatu dengan "transparansi" 1-bit (mask dither) */
+function wiLayer(level, fn) {
+    if (level <= 0) return;
+    if (level >= 1) { fn(WI.ctx); return; }
+    const o = WI.octx;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.clearRect(0, 0, WI.off.width, WI.off.height);
+    o.setTransform(WI.k, 0, 0, WI.k, 0, 0);
+    fn(o);
+    o.globalCompositeOperation = "destination-in";
+    o.fillStyle = WI.opat[Math.round(level * 16)];
+    o.fillRect(0, 0, WI.W, WI.H);
+    o.globalCompositeOperation = "source-over";
+    const c = WI.ctx;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(WI.off, 0, 0);
+    c.restore();
+}
+
+/* ---------- helper tipografi kinetik ---------- */
+function wiBgW(c) { c.fillStyle = "#fff"; c.fillRect(0, 0, WI.W, WI.H); }
+function wiBgK(c) { c.fillStyle = "#000"; c.fillRect(0, 0, WI.W, WI.H); }
+
+/* satu huruf / kata besar */
+function wiK(c, s, x, y, size, color = "#fff", o = {}) {
+    c.font = wiFont(size, o.bold !== false);
+    c.fillStyle = color;
+    c.textAlign = o.align || "center";
+    c.textBaseline = "middle";
+    if (o.rot) {
+        c.save(); c.translate(x, y); c.rotate(o.rot);
+        c.fillText(s, 0, 0);
+        c.restore();
+    } else c.fillText(s, x, y);
+}
+
+/* ---------- data tabel (dari isi situs) ---------- */
+const WI_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const wiCut = (s, n = 18) => (s.length > n ? s.slice(0, n - 1) + "." : s);
+
+/* teks "berputar" seperti ticker sebelum berhenti di kata aslinya */
+function wiScramble(word, t, start, dur = 0.45) {
+    if (t < start) return "";
+    const settled = Math.floor(wiClamp((t - start) / dur) * word.length);
+    let out = word.slice(0, settled);
+    for (let i = settled; i < word.length; i++) {
+        const r = WI_LETTERS[(Math.random() * 26) | 0];
+        out += word[i] === " " || word[i] === "." ? word[i] : word[i] === word[i].toLowerCase() ? r.toLowerCase() : r;
+    }
+    return out;
+}
+
+function wiIndexRows() {
+    const rows = [
+        ["DATs:", "DATA SPACE", "(EXPLORATION)"],
+        ["UNDER:", "MEAI STUDIO", "(CREATIVE SPACE)"],
+        ["DATA:", "DECONSTRUCTED", "(PLAYED WITH)"],
+        ["SOUND:", "EXPERIMENTAL", "(AUDIO)"],
+        ["LIGHT:", "VISUAL MAPPING", "(PROJECTION)"],
+        ["PLAYGROUND:", "TESTING GROUND", "(TRIAL+ERROR)"],
+        ["DATs/IN:", "INCUBATION", "(REHEARSAL)"],
+        ["DATs/OUT:", "SHOWCASE", "(PUBLIC SPACE)"],
+        ["DATs/TO:", "DISCUSSION", "(VISUAL TALKS)"],
+        ["BYOB:", "BRING YOUR OWN", "(BEAMER)"],
+        ["LIVE/SET:", "GENERATIVE", "(VISUAL)"],
+        ["NOISE:", "IS DATA", "(ESSENTIAL)"],
+        ["STAGE:", "NONE", "(NO HIERARCHY)"],
+        ["FREQUENCY:", "IRREGULAR", "(ALWAYS)"]
+    ];
+    const works = [
+        ...(typeof ARCHIVE_PROJECTS !== "undefined" ? ARCHIVE_PROJECTS : []),
+        ...(typeof COLLABORATION_PROJECTS !== "undefined" ? COLLABORATION_PROJECTS : [])
+    ];
+    works.forEach((w) => rows.push([
+        wiCut(cleanText(w.title).toUpperCase() + ":", 18),
+        wiCut(cleanText(w.artist).toUpperCase(), 17),
+        "(INTERNET ART)"
+    ]));
+    return rows;
+}
+
+/* ---------- deskripsi (README) sebagai panel ticker ---------- */
+const WI_DESC = [
+    ["WHAT", "DATs (Data Space) is a creative exploration space under Meai Studio, born from the need for a [playground] and a [testing ground]. At DATs, [data, sound, and light] are deconstructed, played with, and reassembled into works that are constantly in motion."],
+    ["WHO", "This space becomes a [meeting point] where [visual artists], [experimental audio practitioners], and [audiovisual creators] come together within one ecosystem."],
+    ["HOW", "The process at DATs is closely tied to [experimentation], [trial and error], and [noise] as an essential part of artistic practice."],
+    ["WHY", "Through visual mapping and audiovisual performances, DATs encourages the emergence of [new visual languages] while building an [alternative creative ecosystem in Bali]."]
+];
+
+/* [kata] = disorot (warna dibalik); dibungkus per kata */
+function wiLayoutDesc(text, max) {
+    const chars = [];
+    let hl = false;
+    for (const ch of text) {
+        if (ch === "[") hl = true;
+        else if (ch === "]") hl = false;
+        else chars.push({ ch, hl });
+    }
+    const words = [];
+    let w = [];
+    chars.forEach((c) => {
+        if (c.ch === " ") { if (w.length) words.push(w); words.push([c]); w = []; }
+        else w.push(c);
+    });
+    if (w.length) words.push(w);
+    const lines = [];
+    let cur = [];
+    words.forEach((wd) => {
+        if (wd.length === 1 && wd[0].ch === " ") { if (cur.length) cur.push(wd[0]); return; }
+        if (cur.length + wd.length > max) {
+            while (cur.length && cur[cur.length - 1].ch === " ") cur.pop();
+            lines.push(cur);
+            cur = [];
+        }
+        cur.push(...wd);
+    });
+    if (cur.length) lines.push(cur);
+    return lines;
+}
+
+function wiDescScene(key, text, light) {
+    const lines = wiLayoutDesc(text, 50);
+    const total = lines.reduce((s, l) => s + l.length, 0);
+    const cps = 75;
+    return {
+        name: key, dur: 0.5 + total / cps + 2.2, light,
+        draw(c, t) {
+            light ? wiBgW(c) : wiBgK(c);
+            const ink = light ? "#000" : "#fff", paper = light ? "#fff" : "#000";
+            c.fillStyle = light ? WI.patK[5] : WI.pat[5];
+            [36, 504].forEach((y) => c.fillRect(0, y, WI.W, 1));
+            wiK(c, "WHAT IS DATSPACE // README.TXT", 24, 22, 9, ink, { align: "left", bold: false });
+            wiK(c, wiScramble(key, t, 0, 0.35), 40, 100, 72, ink, { align: "left", bold: false });
+
+            const n = Math.floor(Math.max(0, t - 0.5) * cps);
+            c.font = wiFont(30);
+            const adv = c.measureText("M").width, lh = 42, y0 = 190;
+            c.textAlign = "left";
+            c.textBaseline = "middle";
+            let gi = 0;
+            lines.forEach((line, li) => {
+                const y = y0 + li * lh;
+                line.forEach((ch, ci) => {
+                    if (gi >= n) { gi++; return; }
+                    const x = 40 + ci * adv;
+                    if (ch.hl) { c.fillStyle = ink; c.fillRect(x, y - lh / 2 + 3, adv + 0.6, lh - 6); }
+                    c.fillStyle = ch.hl ? paper : ink;
+                    const spin = n < total && gi >= n - 5 && ch.ch !== " ";
+                    c.fillText(spin ? WI_LETTERS[(Math.random() * 26) | 0] : ch.ch, x, y);
+                    gi++;
+                });
+            });
+        }
+    };
+}
+
+/* ======================================================== */
+/* ADEGAN — ticker & indeks mono                            */
+/* ======================================================== */
+const WI_SCENES = [
+    {   /* pembuka: DATs raksasa, diam */
+        name: "DATs", dur: 1.6,
+        draw(c, t) {
+            wiBgK(c);
+            c.fillStyle = WI.pat[5];
+            [36, 504].forEach((y) => c.fillRect(0, y, WI.W, 1));
+            wiK(c, "DATs", 480, 282, 360, "#fff", { bold: false });
+        }
+    },
+    {   /* tabel kunci → nilai, baris demi baris */
+        name: "DATA SPACE", dur: 2.3,
+        draw(c, t) {
+            wiBgK(c);
+            const rows = [["DATs", "DATA SPACE"], ["DATA", "SOUND+LIGHT"], ["NOISE", "IS DATA"]];
+            const shown = rows.filter((_, i) => t >= i * 0.32).length;
+            const y0 = 270 - ((shown - 1) * 92) / 2;
+            wiK(c, "Display // DATSPACE", 24, 30, 9, "#fff", { align: "left", bold: false });
+            wiK(c, "Data Space Regular", 24, 42, 9, "#fff", { align: "left", bold: false });
+            c.fillStyle = WI.pat[4];
+            rows.forEach(([k, v], i) => {
+                if (t < i * 0.32) return;
+                const y = y0 + i * 92;
+                c.fillRect(0, y + 46, WI.W, 1);
+                wiK(c, k, 90, y, 78, "#fff", { align: "left", bold: false });
+                wiK(c, wiScramble(v, t, i * 0.32, 0.5), 880, y, 78, "#fff", { align: "right", bold: false });
+                c.fillStyle = WI.pat[4];
+            });
+        }
+    },
+    ...WI_DESC.map(([k, txt], i) => wiDescScene(k, txt, i % 2 === 0)),
+    {   /* indeks panjang: gulir + zoom out */
+        name: "INDEX", dur: 5.2, light: true,
+        draw(c, t) {
+            wiBgW(c);
+            if (!WI.rows) WI.rows = wiIndexRows();
+            const rows = WI.rows;
+            const s = 1 - wiEase((t - 0.9) / 2.6) * 0.66;
+            const rowH = 38, size = 30;
+            const scroll = t * 150;
+            c.save();
+            c.translate(WI.W * (1 - s) - 24 * (1 - s), 0);
+            c.scale(s, s);
+            const viewH = WI.H / s;
+            const first = Math.floor(scroll / rowH) - 1;
+            const last = first + Math.ceil(viewH / rowH) + 2;
+            c.font = wiFont(size);
+            c.textAlign = "left";
+            c.textBaseline = "middle";
+            for (let r = first; r <= last; r++) {
+                const row = rows[((r % rows.length) + rows.length) % rows.length];
+                const y = r * rowH - scroll + rowH / 2 + 8;
+                c.fillStyle = WI.patK[5];
+                c.fillRect(0, y + rowH / 2, 960, 1);
+                c.fillStyle = "#000";
+                c.fillText(row[0], 24, y);
+                c.fillText(row[1], 360, y);
+                c.fillText(row[2], 660, y);
+            }
+            c.restore();
+            if (s < 0.75) {
+                const lines = ["Creative exploration space", "DATs (Data Space) // MEAI Studio", "datspace.club"];
+                const lv = wiStep((0.75 - s) / 0.2);
+                wiLayer(lv, (o) => lines.forEach((l, i) => wiK(o, l, 24, 30 + i * 15, 11, "#000", { align: "left", bold: i === 1 })));
+            }
+        }
+    },
+    {   /* penutup: ticker lalu nama */
+        name: "datspace.club", dur: 3.6,
+        draw(c, t) {
+            wiBgK(c);
+            c.fillStyle = WI.pat[5];
+            [36, 504].forEach((y) => c.fillRect(0, y, WI.W, 1));
+            if (t < 0.9) {
+                wiK(c, "datspace.club", 980 - t * 2600, 282, 360, "#fff", { align: "left", bold: false });
+            } else {
+                wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), 480, 220, 110, "#fff", { bold: false });
+                wiType(c, "a creative exploration space under MEAI STUDIO", t, 1.6, 480, 318, 18, { align: "center", cps: 45 });
+                wiType(c, "audiovisual // net-art // generative // live set", t, 2.3, 480, 350, 16, { align: "center", cps: 45, cursor: true });
+            }
+        }
+    }
+];
+
+/* ---------- jendela & kontrol ---------- */
+function wiInjectStyle() {
+    if (document.getElementById("wi-style")) return;
+    const st = document.createElement("style");
+    st.id = "wi-style";
+    st.textContent = `
+.content.home-motion {
+    top: 50%; bottom: auto; transform: translate(-50%, -50%);
+    padding: 0; text-align: left; font-size: 13px; line-height: 1.2;
+    background: var(--paper, #000); border: 1px solid var(--ink, #fff); border-radius: 4px;
+}
+.content.home-motion::before {
+    content: attr(data-title);
+    display: block; height: 28px; line-height: 28px; padding: 0 72px 0 10px;
+    background: var(--win-controls) no-repeat right 6px center, var(--ink, #fff);
+    border-bottom: 1px solid var(--ink, #fff); color: var(--paper, #000);
+    font-family: var(--font); font-size: 13px; letter-spacing: 0.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wi-canvas { display: block; background: #000; border-bottom: 1px solid var(--ink, #fff); image-rendering: pixelated; cursor: pointer; }
+.wi-controls { display: flex; align-items: center; gap: 6px; padding: 8px; }
+.wi-controls button {
+    font-family: var(--font); font-size: 13px; line-height: 1; padding: 6px 10px;
+    background: var(--paper, #000); color: var(--ink, #fff);
+    border: 1px solid var(--ink, #fff); border-radius: 4px; cursor: pointer; white-space: nowrap;
+}
+.wi-controls button:hover, .wi-controls button[aria-pressed="true"] { background: var(--ink, #fff); color: var(--paper, #000); }
+.wi-controls button:active { transform: translate(1px, 1px); }
+.wi-segs { flex: 1; display: flex; gap: 3px; min-width: 120px; }
+.wi-segs button { flex: 1; height: 12px; padding: 0; border-radius: 0; }
+.wi-segs button.done { background: var(--ink, #fff); }
+.wi-segs button.now { background-image: var(--d50); background-color: var(--paper, #000); }
+.wi-label { min-width: 21ch; color: var(--ink, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+`;
+    document.head.appendChild(st);
+}
+
+function wiResize() {
+    if (!WI.cv) return;
+    const w = Math.floor(Math.max(560, Math.min(1000, window.innerWidth - 160, (window.innerHeight - 300) * 16 / 9)));
+    const h = Math.round(w * 9 / 16);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    WI.cv.style.width = w + "px";
+    WI.cv.style.height = h + "px";
+    WI.cv.width = WI.off.width = Math.round(w * dpr);
+    WI.cv.height = WI.off.height = Math.round(h * dpr);
+    WI.k = WI.cv.width / WI.W;
+    WI.ctx.imageSmoothingEnabled = WI.octx.imageSmoothingEnabled = false;
+}
+
+function wiUpdateUI() {
+    const ui = WI.ui;
+    if (!ui) return;
+    ui.segs.forEach((b, i) => {
+        b.classList.toggle("done", i < WI.scene || (WI.ended && i === WI.scene));
+        b.classList.toggle("now", i === WI.scene && !WI.ended);
+    });
+    ui.label.textContent = `// ${WI_SCENES[WI.scene].name}`;
+    ui.play.textContent = WI.ended ? "// REPLAY" : WI.playing ? "II PAUSE" : "> PLAY";
+    ui.sound.textContent = WI.sound ? "SOUND ON" : "SOUND OFF";
+    ui.sound.setAttribute("aria-pressed", String(!WI.sound));
+}
+
+function wiGo(i) {
+    WI.scene = Math.max(0, Math.min(WI_SCENES.length - 1, i));
+    WI.t = 0;
+    WI.ended = false;
+    WI.playing = true;
+    wiOnScene();
+}
+
+function wiOnScene() {
+    if (typeof glitchFrames !== "undefined") glitchFrames = 6;
+    if (WI.sound && typeof triggerSound === "function") triggerSound();
+    wiUpdateUI();
+}
+
+function wiTogglePlay() {
+    if (WI.ended) { wiGo(0); return; }
+    WI.playing = !WI.playing;
+    wiUpdateUI();
+}
+
+function wiKey(e) {
+    if (!WI.cv) return;
+    if (e.key === " ") { e.preventDefault(); wiTogglePlay(); }
+    else if (e.key === "ArrowRight") wiGo(WI.scene + 1);
+    else if (e.key === "ArrowLeft") wiGo(WI.scene - 1);
+    else if (e.key === "Escape" && typeof goBack === "function") goBack();
+}
+
+function openWhatIsMotion() {
+    stopWhatIsMotion();
+    wiInjectStyle();
+
+    content.className = "content home-motion";
+    content.dataset.title = "C:\\DATS\\WHAT_IS.EXE";
+    const summary = "Motion graphic: DATs (Data Space) is a creative exploration space under MEAI Studio, a playground and testing ground where data, sound and light are deconstructed and reassembled. A meeting point for visual artists, experimental audio and audiovisual creators. Programs DATs_In, DATs_Out, DATs_To, and an internet art archive. datspace.club";
+    content.innerHTML = `
+        <canvas class="wi-canvas" role="img" aria-label="${summary}"></canvas>
+        <div class="wi-controls">
+            <button type="button" data-wi="prev" aria-label="Adegan sebelumnya">&lt;&lt;</button>
+            <button type="button" data-wi="play">II PAUSE</button>
+            <button type="button" data-wi="next" aria-label="Adegan berikutnya">&gt;&gt;</button>
+            <div class="wi-segs">${WI_SCENES.map((s, i) => `<button type="button" data-wi-seg="${i}" aria-label="${s.name}"></button>`).join("")}</div>
+            <span class="wi-label"></span>
+            <button type="button" data-wi="sound">SOUND ON</button>
+            <button type="button" data-wi="text">// READ TEXT</button>
+        </div>`;
+    playDitherTransition();
+
+    WI.cv = content.querySelector(".wi-canvas");
+    WI.ctx = WI.cv.getContext("2d");
+    WI.off = document.createElement("canvas");
+    WI.octx = WI.off.getContext("2d");
+    WI.pat = wiMakePatterns(WI.ctx);
+    WI.patK = wiMakePatterns(WI.ctx, "#000");
+    WI.opat = wiMakePatterns(WI.octx);
+    WI.rows = null;
+    WI.ui = {
+        segs: [...content.querySelectorAll("[data-wi-seg]")],
+        label: content.querySelector(".wi-label"),
+        play: content.querySelector('[data-wi="play"]'),
+        sound: content.querySelector('[data-wi="sound"]')
+    };
+
+    content.querySelector(".wi-controls").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const act = b.dataset.wi;
+        if (b.dataset.wiSeg) wiGo(+b.dataset.wiSeg);
+        else if (act === "prev") wiGo(WI.scene - 1);
+        else if (act === "next") wiGo(WI.scene + 1);
+        else if (act === "play") wiTogglePlay();
+        else if (act === "sound") { WI.sound = !WI.sound; wiUpdateUI(); }
+        else if (act === "text") showHomeReadme();
+    });
+    WI.cv.addEventListener("click", wiTogglePlay);
+
+    wiResize();
+    window.addEventListener("resize", wiResize);
+    document.addEventListener("keydown", wiKey);
+
+    WI.scene = 0; WI.t = 0; WI.playing = true; WI.ended = false;
+    WI.last = performance.now();
+    wiUpdateUI();
+    WI.raf = requestAnimationFrame(wiFrame);
+}
+
+function stopWhatIsMotion() {
+    if (WI.raf) cancelAnimationFrame(WI.raf);
+    WI.raf = 0;
+    WI.cv = null;
+    WI.ui = null;
+    window.removeEventListener("resize", wiResize);
+    document.removeEventListener("keydown", wiKey);
+}
+
+function wiRender() {
+    const c = WI.ctx;
+    c.setTransform(WI.k, 0, 0, WI.k, 0, 0);
+    const sc = WI_SCENES[WI.scene];
+    c.fillStyle = sc.light ? "#fff" : "#000";
+    c.fillRect(0, 0, WI.W, WI.H);
+    c.lineCap = "butt"; c.lineJoin = "miter"; c.setLineDash([]);
+    c.letterSpacing = "0px";
+    sc.draw(c, WI.t);
+}
+
+function wiFrame(now) {
+    if (!WI.cv || !WI.cv.isConnected) { stopWhatIsMotion(); return; }
+    const dt = Math.min(0.05, Math.max(0, (now - WI.last) / 1000));
+    WI.last = now;
+    if (WI.playing && !document.hidden) {
+        WI.t += dt;
+        const sc = WI_SCENES[WI.scene];
+        if (WI.t >= sc.dur) {
+            if (WI.scene < WI_SCENES.length - 1) { WI.scene++; WI.t = 0; wiOnScene(); }
+            else { WI.t = sc.dur - 0.001; WI.playing = false; WI.ended = true; wiUpdateUI(); }
+        }
+    }
+    wiRender();
+    WI.raf = requestAnimationFrame(wiFrame);
+}
