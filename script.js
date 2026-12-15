@@ -849,7 +849,7 @@ function goBack() {
         glitchFrames = 10;
         triggerSound();
     } else {
-        /* Jendela halaman utama (EVENT, INTERNET ART, PROGRAM) ditutup → ke HOME */
+        /* Jendela halaman utama (AGENDA, INTERNET ART, PROGRAM) ditutup → ke HOME */
         const homeTab = [...tabs].find(t => t.innerText.trim() === "HOME");
         if (homeTab) homeTab.click();
     }
@@ -1054,7 +1054,7 @@ if (currentTab === "HOME") {
         `;
     }
 
-        if (currentTab === "EVENT") {
+        if (currentTab === "AGENDA") {
         showTitle = false;
         content.classList.add("content-event");
 
@@ -1064,7 +1064,7 @@ if (currentTab === "HOME") {
         <div class="event-wrap">
 
             <div class="event-left">
-                <img class="event-flyer" src="${EVENT_DATA.flyerImage}" alt="Event Flyer">
+                <img class="event-flyer" src="${EVENT_DATA.flyerImage}" alt="Agenda Flyer">
 
                 <div class="event-description">
                     ${EVENT_DATA.description}
@@ -1242,7 +1242,7 @@ if (currentTab === "HOME") {
 }
 
 /* Jalur folder untuk title bar, contoh:
-   C:\DATS\EVENT
+   C:\DATS\AGENDA
    C:\DATS\PROGRAM\DATS_OUT
    C:\DATS\PROGRAM\DATS_OUT\DATS_OUT1
    C:\DATS\INTERNET-ART\COLLABORATION */
@@ -1460,7 +1460,7 @@ function draw() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const checkTab = currentTab;
-    const isSpecialTab = ["EVENT", "INTERNET-ART", "COLLABORATION", "DATS_IN", "DATS_OUT", "DATS_TO"].includes(checkTab);
+    const isSpecialTab = ["AGENDA", "INTERNET-ART", "COLLABORATION", "DATS_IN", "DATS_OUT", "DATS_TO"].includes(checkTab);
 
     if (!isSpecialTab && !currentActiveDocId && showTitle) {
         ctx.fillStyle = "white";
