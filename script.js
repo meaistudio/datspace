@@ -524,7 +524,7 @@ const DOCUMENTATION_ARCHIVE = {
         title: "DATs_In1 — Live Code'MAS Music <br>081226",
         date: "December 8, 2026",
         location: "MEAI Studio",
-        manifesto: "DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session will activate the internal studioas a controlled environment for experimentation,rehearsal, and audiovisual testing.",
+        manifesto: "Live Coding Music Performance <br><br> DEDY WIJAYA <br> GABRIEL CHRISTIAN <br> DIANYST <br> MARIA ARISTYA <br> DIVABHWN <br><br> This live code session activating the internal studios controlled environment for experimentation,rehearsal, and audiovisual testing.",
         media: Array.from({ length: 36 }, (_, i) => `DATs_In/DATs_In1/Documentation/img${i + 1}.webp`)
     },
     "dats_out1": {
