@@ -1631,10 +1631,13 @@ draw();
    C:\DATS\WHAT_IS.EXE berisi motion graphic 1-bit:
    gaya ticker / specimen huruf mono: DATs raksasa,
    tabel kunci → nilai, deskripsi README per paragraf
-   (WHAT / WHO / HOW / WHY), indeks DATSPACE yang zoom out,
+   (WHAT / WHO / HOW / WHY), cuplikan foto kegiatan (ACTIVITY),
+   cuplikan karya (INTERNET ART), indeks DATSPACE yang zoom out,
    lalu datspace.club.
    Isinya diambil dari data situs ini sendiri: README,
-   ARCHIVE_PROJECTS + COLLABORATION_PROJECTS (karya).
+   DOCUMENTATION_ARCHIVE (foto kegiatan),
+   ARCHIVE_PROJECTS + COLLABORATION_PROJECTS (karya;
+   tangkapan layar di thumbs/<nama-karya>.jpg).
    Layar lebar: kanvas 16:9. HP (≤768px): jendela sama ukurannya
    dengan jendela README, tata letak tiap adegan disesuaikan. Jika pengguna mematikan animasi
    (prefers-reduced-motion): tampil teks README.            */
@@ -1917,6 +1920,267 @@ function wiDescScene(key, text, light) {
     };
 }
 
+/* ---------- cuplikan kegiatan & internet art ---------- */
+/* Foto & tangkapan layar diubah jadi 1-bit (dither Atkinson) supaya
+   serasi dengan tema situs. Nama tanpa angka tanggal. */
+const WI_ZONE = { DATS_IN: "INCUBATION ZONE", DATS_OUT: "SHOWCASE ZONE", DATS_TO: "DISCUSSION ZONE" };
+const wiNoDigits = (s) => s.split(/\s+/).filter((w) => !/\d/.test(w)).join(" ").replace(/[()]/g, "").trim();
+const wiFileName = (s, ext) => s.toUpperCase().replace(/[^A-Z]+/g, "_").slice(0, 14).replace(/^_+|_+$/g, "") + ext;
+
+/* Kegiatan: 3 foto per acara (awal, tengah, akhir galeri) */
+function wiActivities() {
+    if (typeof DOCUMENTATION_ARCHIVE === "undefined") return [];
+    return Object.entries(DOCUMENTATION_ARCHIVE).map(([id, d]) => {
+        const title = cleanText(d.title);
+        const part = title.split(/\s+[—–-]\s+/).slice(1).join(" ") || title;
+        const name = wiNoDigits(part).toUpperCase();
+        const prog = String(d.parentProgram || "").replace(/^DATS_(\w)(\w*)$/, (_, a, b) => "DATs_" + a + b.toLowerCase());
+        const media = d.media || [];
+        const srcs = [...new Set([0.15, 0.45, 0.75].map((f) => media[Math.floor(media.length * f)]).filter(Boolean))];
+        return { id, name, prog, zone: WI_ZONE[d.parentProgram] || "", srcs, file: wiFileName(name, ".JPG") };
+    }).filter((a) => a.srcs.length && a.name);
+}
+
+/* Internet Art: tangkapan layar di thumbs/<nama-karya>.jpg
+   (bisa diganti per karya lewat  thumb: "path/gambar.jpg"  di datanya) */
+function wiThumbSlug(link) {
+    try {
+        const u = new URL(link, location.href);
+        if (u.hostname && u.hostname !== location.hostname && !/datspace\.club$/i.test(u.hostname)) return u.hostname.split(".")[0];
+        const seg = u.pathname.split("/").filter(Boolean).pop() || "";
+        return seg.replace(/\.html?$/i, "");
+    } catch (e) {
+        return String(link).split("/").filter(Boolean).pop() || "";
+    }
+}
+
+function wiNetArt() {
+    const list = [
+        ...(typeof ARCHIVE_PROJECTS !== "undefined" ? ARCHIVE_PROJECTS : []),
+        ...(typeof COLLABORATION_PROJECTS !== "undefined" ? COLLABORATION_PROJECTS : [])
+    ];
+    return list.map((w) => {
+        const title = wiNoDigits(cleanText(w.title)).toUpperCase() || cleanText(w.title).toUpperCase();
+        const slug = wiThumbSlug(w.link || "");
+        return { title, artist: cleanText(w.artist).toUpperCase(), src: w.thumb || (slug ? `thumbs/${slug}.jpg` : null), file: wiFileName(title, ".HTM") };
+    });
+}
+
+const WI_ACTS = wiActivities();
+const WI_NET = wiNetArt();
+const WI_ACT_SLOT = 1.8;
+const WI_NET_STEP = 0.34;
+const WI_PHOTO = {};
+const WI_QUEUE = [];
+let wiLoading = 0;
+
+/* muat gambar bergiliran (maks. 3 sekaligus) supaya ringan di HP */
+function wiPump() {
+    while (wiLoading < 3 && WI_QUEUE.length) {
+        const { rec, src } = WI_QUEUE.shift();
+        wiLoading++;
+        const img = new Image();
+        img.decoding = "async";
+        const done = () => { wiLoading--; wiPump(); };
+        img.onload = () => {
+            rec.cv = wiDitherPhoto(img, 480, 320);
+            rec.state = rec.cv ? "ok" : "err";
+            done();
+        };
+        img.onerror = () => { rec.state = "err"; done(); };
+        const o = typeof window.WI_IMG_OVERRIDE === "object" && window.WI_IMG_OVERRIDE;
+        img.src = (o && o[src]) || src;
+    }
+}
+
+function wiLoadPhoto(src) {
+    if (!src) return { state: "err", cv: null };
+    if (WI_PHOTO[src]) return WI_PHOTO[src];
+    const rec = (WI_PHOTO[src] = { state: "loading", cv: null });
+    WI_QUEUE.push({ rec, src });
+    wiPump();
+    return rec;
+}
+
+/* potong 3:2, abu-abu, tarik kontras, lalu dither Atkinson → hitam/putih saja */
+function wiDitherPhoto(img, W, H) {
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+    const s = Math.max(W / iw, H / ih);
+    x.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+    let d;
+    try { d = x.getImageData(0, 0, W, H); } catch (e) { return null; }
+    const px = d.data, n = W * H, g = new Float32Array(n), hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) {
+        const v = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+        g[i] = v; hist[v | 0]++;
+    }
+    let lo = 0, hi = 255, acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.02) { lo = v; break; } }
+    acc = 0;
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.02) { hi = v; break; } }
+    const span = Math.max(1, hi - lo);
+    for (let i = 0; i < n; i++) g[i] = Math.max(0, Math.min(255, ((g[i] - lo) / span) * 255));
+    const push = (xx, yy, e) => { if (xx >= 0 && xx < W && yy < H) g[yy * W + xx] += e; };
+    for (let yy = 0; yy < H; yy++) {
+        for (let xx = 0; xx < W; xx++) {
+            const i = yy * W + xx, o = g[i], v = o < 128 ? 0 : 255, e = (o - v) / 8;
+            g[i] = v;
+            push(xx + 1, yy, e); push(xx + 2, yy, e);
+            push(xx - 1, yy + 1, e); push(xx, yy + 1, e); push(xx + 1, yy + 1, e);
+            push(xx, yy + 2, e);
+        }
+    }
+    for (let i = 0; i < n; i++) {
+        const v = g[i] >= 128 ? 255 : 0;
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+        px[i * 4 + 3] = 255;
+    }
+    x.putImageData(d, 0, 0);
+    return cv;
+}
+
+/* jendela gambar: title bar + gambar 1-bit muncul lewat dither, zoom pelan.
+   Jika gambar tidak ada: isi teks (fallback) supaya tetap rapi. */
+function wiPhotoWin(c, src, path, x, y, w, h, u, o = {}) {
+    const bar = o.bar || 22, fs = o.fs || 12;
+    c.fillStyle = "#000";
+    c.fillRect(x, y - bar, w, h + bar);
+    c.fillStyle = "#fff";
+    c.fillRect(x, y - bar, w, bar);
+    wiK(c, path, x + 8, y - bar / 2, wiFitSize(c, path, fs, w - (o.noCtrl ? 16 : 70)), "#000", { align: "left", bold: false });
+    if (!o.noCtrl) {
+        c.strokeStyle = "#000"; c.lineWidth = 1;
+        const cs = bar - 11;
+        for (let i = 0; i < 3; i++) c.strokeRect(x + w - 8 - (3 - i) * (cs + 4) + 0.5, y - bar + 5.5, cs, cs);
+    }
+    const rec = wiLoadPhoto(src);
+    if (rec.state === "ok") {
+        const z = 1 + u * 0.035;
+        const sw = rec.cv.width / z, sh = rec.cv.height / z;
+        const sx = (rec.cv.width - sw) / 2 + u * 4, sy = (rec.cv.height - sh) / 2;
+        wiLayer(wiStep(u / 0.25), (ctx) => {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(rec.cv, sx, sy, sw, sh, x, y, w, h);
+        });
+    } else if (o.fallback) {
+        c.fillStyle = WI.pat[3];
+        c.fillRect(x, y, w, h);
+        wiK(c, o.fallback, x + w / 2, y + h / 2, wiFitSize(c, o.fallback, Math.round(h * 0.18), w - 24), "#fff", { bold: false });
+    } else {
+        c.fillStyle = "#fff";
+        for (let i = 0; i < 160; i++) c.fillRect(x + Math.random() * (w - 6), y + Math.random() * (h - 6), 4, 4);
+        wiK(c, rec.state === "err" ? "NO SIGNAL" : "LOADING", x + w / 2, y + h / 2, 22, "#fff", { bold: false });
+    }
+    c.strokeStyle = "#fff"; c.lineWidth = 1.5;
+    c.strokeRect(x + 0.75, y - bar + 0.75, w - 1.5, h + bar - 1.5);
+}
+
+/* bunyi kecil + glitch latar saat ganti item */
+function wiTick(key, i) {
+    if (WI.tickKey === key + i) return;
+    WI.tickKey = key + i;
+    if (i > 0) {
+        if (typeof glitchFrames !== "undefined") glitchFrames = 3;
+        if (WI.sound && typeof triggerSound === "function") triggerSound();
+    }
+}
+
+const WI_ACTIVITY_SCENE = {
+    name: "ACTIVITY", dur: Math.max(1, WI_ACTS.length) * WI_ACT_SLOT,
+    draw(c, t) {
+        const p = WI.port, W = WI.W, H = WI.H;
+        wiBgK(c);
+        wiRules(c, false);
+        wiK(c, "WHAT IS DATSPACE // ARCHIVE", 24, 22, p ? 12 : 9, "#fff", { align: "left", bold: false });
+        if (!WI_ACTS.length) return;
+        const i = Math.min(WI_ACTS.length - 1, Math.floor(t / WI_ACT_SLOT));
+        const u = t - i * WI_ACT_SLOT;
+        const a = WI_ACTS[i];
+        /* foto berganti di dalam satu acara */
+        const per = WI_ACT_SLOT / a.srcs.length;
+        const j = Math.min(a.srcs.length - 1, Math.floor(u / per));
+        wiTick("act", i * 10 + j);
+
+        let fx, fy, fw, fh, tx, ty, tw;
+        if (p) {
+            /* HP: foto di atas, teks di bawah (tinggi teks ± 150) */
+            fy = 68;
+            fw = W - 60;
+            fh = Math.round(fw / 1.5);
+            const maxH = H - fy - 210;
+            if (fh > maxH) { fh = Math.max(110, maxH); fw = Math.round(fh * 1.5); }
+            fx = Math.round((W - fw) / 2);
+            tx = 30; tw = W - 60;
+            const room = H - 40 - (fy + fh);
+            ty = fy + fh + Math.max(44, (room - 150) / 2 + 44);
+        } else {
+            fx = 420; fy = 92; fw = 510; fh = 340;
+            tx = 40; tw = 350; ty = 170;
+        }
+        wiPhotoWin(c, a.srcs[j], `C:\\DATS\\${a.prog.toUpperCase()}\\${a.file}`, fx, fy, fw, fh, u - j * per);
+
+        wiK(c, a.prog, tx, ty, p ? 46 : 60, "#fff", { align: "left", bold: false });
+        const nameSize = wiFitSize(c, a.name, p ? 30 : 34, tw);
+        wiK(c, wiScramble(a.name, u, 0.05, 0.4), tx, ty + (p ? 48 : 64), nameSize, "#fff", { align: "left", bold: false });
+        wiK(c, "// " + a.zone, tx, ty + (p ? 82 : 108), p ? 17 : 15, "#fff", { align: "left", bold: false });
+
+        /* penanda urutan: kotak kecil per kegiatan, tanpa angka */
+        const n = WI_ACTS.length, bw = p ? 16 : 14, gap = 6;
+        const by = p ? ty + 104 : fy + fh - 6;
+        for (let k = 0; k < n; k++) {
+            const xk = tx + k * (bw + gap);
+            if (k === i) { c.fillStyle = "#fff"; c.fillRect(xk, by, bw, bw); }
+            else { c.strokeStyle = "#fff"; c.lineWidth = 1.2; c.strokeRect(xk + 0.6, by + 0.6, bw - 1.2, bw - 1.2); }
+        }
+    }
+};
+
+/* Internet Art: jendela karya terbuka satu per satu, bertumpuk */
+const WI_NETART_SCENE = {
+    name: "INTERNET ART", dur: Math.max(1, WI_NET.length) * WI_NET_STEP + 1.4,
+    draw(c, t) {
+        const p = WI.port, W = WI.W, H = WI.H;
+        wiBgK(c);
+        wiRules(c, false);
+        wiK(c, "WHAT IS DATSPACE // INTERNET ART", 24, 22, p ? 12 : 9, "#fff", { align: "left", bold: false });
+        const n = WI_NET.length;
+        if (!n) return;
+        const shown = Math.min(n, Math.floor(t / WI_NET_STEP) + 1);
+        const cur = shown - 1;
+        wiTick("net", cur);
+
+        const textH = p ? 120 : 92;
+        const rows = 6;
+        const ww = p ? Math.round(W * 0.56) : 300, wh = Math.round(ww / 1.5), bar = p ? 20 : 18;
+        const top = p ? 64 : 58;
+        const areaH = H - 40 - textH - top;
+        const cols = Math.ceil(n / rows);
+        const stepY = Math.max(8, Math.min(32, (areaH - wh - bar - (cols - 1) * (p ? 10 : 6)) / (rows - 1)));
+        const stepX = p ? Math.max(6, (W - 40 - ww - (cols - 1) * 30) / (rows - 1)) : 30;
+        const colX = p ? 30 : Math.max(60, (W - 80 - ww - (rows - 1) * stepX) / Math.max(1, cols - 1));
+        for (let k = 0; k < shown; k++) {
+            const r = k % rows, col = Math.floor(k / rows);
+            const x = 20 + col * colX + r * stepX;
+            const y = top + bar + r * stepY + col * (p ? 10 : 6);
+            const w = WI_NET[k];
+            wiPhotoWin(c, w.src, w.file, x, y, ww, wh, t - k * WI_NET_STEP, { bar, fs: p ? 12 : 11, fallback: w.title });
+        }
+
+        const w = WI_NET[cur], u = t - cur * WI_NET_STEP;
+        const ty = H - 40 - textH + (p ? 34 : 30);
+        c.fillStyle = "#000";
+        c.fillRect(0, H - 40 - textH + 4, W, textH - 4);
+        const tsz = wiFitSize(c, w.title, p ? 40 : 46, W - 60);
+        wiK(c, wiScramble(w.title, u, 0, 0.3), 30, ty, tsz, "#fff", { align: "left", bold: false });
+        wiK(c, "by " + w.artist, 30, ty + (p ? 44 : 42), p ? 18 : 16, "#fff", { align: "left", bold: false });
+        wiK(c, "made on and for the internet", W - 30, ty + (p ? 74 : 42), p ? 14 : 13, "#fff", { align: "right", bold: false });
+    }
+};
+
 /* ======================================================== */
 /* ADEGAN — ticker & indeks mono                            */
 /* Ukuran kanvas: 960x540 (layar lebar) / 540x810 (HP).     */
@@ -1958,6 +2222,8 @@ const WI_SCENES = [
         }
     },
     ...WI_DESC.map(([k, txt], i) => wiDescScene(k, txt, i % 2 === 0)),
+    ...(WI_ACTS.length ? [WI_ACTIVITY_SCENE] : []),
+    ...(WI_NET.length ? [WI_NETART_SCENE] : []),
     {   /* indeks panjang: gulir + zoom out */
         name: "INDEX", dur: 5.2, light: true,
         draw(c, t) {
@@ -2207,6 +2473,10 @@ function openWhatIsMotion() {
         else if (act === "text") showHomeReadme();
     });
     WI.cv.addEventListener("click", wiTogglePlay);
+
+    WI.tickKey = "";
+    WI_ACTS.forEach((a) => a.srcs.forEach(wiLoadPhoto));
+    WI_NET.forEach((w) => wiLoadPhoto(w.src));
 
     wiResize();
     window.addEventListener("resize", wiResize);
