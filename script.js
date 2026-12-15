@@ -1,28 +1,7 @@
-/* ======================================================== */
-/* 1. DATA MASTER CONFIGURATION (EVENTS & ARCHIVES)         */
-/* ======================================================== */
-/* GOOGLE SHEET EVENT INTEGRATION
-   Spreadsheet harus dipublish ke web.
-   Link input:
-   https://docs.google.com/spreadsheets/d/e/2PACX-1vRHBPPj241wfjmAvM2H5WFBC7fnwizWrVWJO4lJ2uQgMUvzOjMp97Oi_dmbLza49zB0DjLxLOamp0OW/pubhtml
-
-   Format Google Sheet:
-   A1: key              B1: value
-   A2: title            B2: DATs_Out3 The Voyager AV performance
-   A3: flyerImage       B3: web-picture/Event/dats_out3.png
-   A4: description      B4: AV performance By Dats x Balimotion <br><br> ...
-   A5: detail1          B5: // at Nuanu Creative City, Tabanan
-   A6: detail2          B6: // June 13, 2026
-   A7: detail3          B7: // Rp. 50K
-   A8: footerNote       B8: DAT SPACE operates in irregular frequencies.
-   A9: registrationLink B9: https://tally.so/r/vGz180
-   A10: ticketLink      B10: https://www.nuanu.com/events/the-voyager-dats-out3
-*/
 
 const GOOGLE_SHEET_PUBLISHED_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHBPPj241wfjmAvM2H5WFBC7fnwizWrVWJO4lJ2uQgMUvzOjMp97Oi_dmbLza49zB0DjLxLOamp0OW/pubhtml";
 const GOOGLE_SHEET_CSV_URL = GOOGLE_SHEET_PUBLISHED_URL.replace("/pubhtml", "/pub?output=csv");
 
-// Fallback jika Google Sheet gagal terbaca
 let EVENT_DATA = {
     title: "NO SIGNAL",
     flyerImage: "dats.png",
@@ -1637,8 +1616,8 @@ draw();
    lalu datspace.club.
    Isinya diambil dari data situs ini sendiri: README,
    ARCHIVE_PROJECTS + COLLABORATION_PROJECTS (karya).
-   Layar lebar: kanvas 16:9. HP: kanvas tegak 2:3, tata letak
-   tiap adegan disesuaikan. Jika pengguna mematikan animasi
+   Layar lebar: kanvas 16:9. HP (≤768px): jendela sama ukurannya
+   dengan jendela README, tata letak tiap adegan disesuaikan. Jika pengguna mematikan animasi
    (prefers-reduced-motion): tampil teks README.            */
 
 const HOME_README_HTML = `
@@ -1696,7 +1675,8 @@ function wiMakePatterns(c, color = "#fff") {
 }
 
 /* ---------- helper gambar ---------- */
-const WI_FONT = 'Consolas, "Courier New", monospace';
+/* Huruf kanvas = huruf situs (body), supaya di iPhone/Android sama dengan teks HTML */
+let WI_FONT = "Consolas, monospace";
 const wiFont = (size, bold) => `${bold ? "bold " : ""}${size}px ${WI_FONT}`;
 const wiClamp = (v) => Math.max(0, Math.min(1, v));
 const wiEase = (v) => 1 - Math.pow(1 - wiClamp(v), 3);
@@ -1812,6 +1792,13 @@ function wiRules(c, light) {
     [36, WI.H - 36].forEach((y) => c.fillRect(0, y, WI.W, 1));
 }
 
+/* ukuran huruf terbesar yang muat di lebar maxW */
+function wiFitSize(c, text, size, maxW) {
+    c.font = wiFont(size);
+    const w = c.measureText(text).width;
+    return w > maxW ? Math.floor((size * maxW) / w) : size;
+}
+
 /* ---------- deskripsi (README) sebagai panel ticker ---------- */
 const WI_DESC = [
     ["WHAT", "DATs (Data Space) is a creative exploration space under Meai Studio, born from the need for a [playground] and a [testing ground]. At DATs, [data, sound, and light] are deconstructed, played with, and reassembled into works that are constantly in motion."],
@@ -1851,6 +1838,28 @@ function wiLayoutDesc(text, max) {
     return lines;
 }
 
+/* ukuran huruf deskripsi: desktop tetap, HP dikecilkan sampai muat di kanvas */
+function wiDescFit(c, text, layouts) {
+    const W = WI.W, H = WI.H, p = WI.port;
+    const cacheKey = `${W}x${H}|${WI_FONT}`;
+    if (layouts.fit && layouts.fit.key === cacheKey) return layouts.fit;
+    const mx = p ? 30 : 40;
+    const keySize = p ? Math.round(Math.min(72, H * 0.11)) : 72;
+    const keyY = p ? Math.round(Math.max(80, H * 0.16)) : 100;
+    const y0 = p ? Math.round(keyY + keySize * 0.7 + 30) : 190;
+    let size = p ? 28 : 30, out;
+    for (; size >= 14; size--) {
+        c.font = wiFont(size);
+        const adv = c.measureText("M").width;
+        const lh = Math.round(size * 1.42);
+        const max = Math.floor((W - mx * 2) / adv);
+        const lines = layouts[max] || (layouts[max] = wiLayoutDesc(text, max));
+        out = { key: cacheKey, size, lh, mx, y0, adv, lines, keySize, keyY };
+        if (!p || y0 + lines.length * lh <= H - 48) break;
+    }
+    return (layouts.fit = out);
+}
+
 function wiDescScene(key, text, light) {
     const total = text.replace(/[\[\]]/g, "").length;
     const cps = 75;
@@ -1862,14 +1871,11 @@ function wiDescScene(key, text, light) {
             light ? wiBgW(c) : wiBgK(c);
             const ink = light ? "#000" : "#fff", paper = light ? "#fff" : "#000";
             wiRules(c, light);
-            const size = p ? 28 : 30, lh = p ? 40 : 42, mx = p ? 30 : 40, y0 = p ? 210 : 190;
-            c.font = wiFont(size);
-            const adv = c.measureText("M").width;
-            const max = Math.floor((WI.W - mx * 2) / adv);
-            const lines = layouts[max] || (layouts[max] = wiLayoutDesc(text, max));
+            const L = wiDescFit(c, text, layouts);
+            const { size, lh, mx, y0, adv, lines } = L;
 
             wiK(c, "WHAT IS DATSPACE // README.TXT", 24, 22, p ? 12 : 9, ink, { align: "left", bold: false });
-            wiK(c, wiScramble(key, t, 0, 0.35), mx, p ? 120 : 100, 72, ink, { align: "left", bold: false });
+            wiK(c, wiScramble(key, t, 0, 0.35), mx, L.keyY, L.keySize, ink, { align: "left", bold: false });
 
             const n = Math.floor(Math.max(0, t - 0.5) * cps);
             c.font = wiFont(size);
@@ -1902,7 +1908,7 @@ const WI_SCENES = [
         draw(c, t) {
             wiBgK(c);
             wiRules(c, false);
-            wiK(c, "DATs", WI.W / 2, WI.H / 2 + 12, WI.port ? 220 : 360, "#fff", { bold: false });
+            wiK(c, "DATs", WI.W / 2, WI.H / 2 + 12, wiFitSize(c, "DATs", WI.port ? 220 : 360, WI.W - 60), "#fff", { bold: false });
         }
     },
     {   /* tabel kunci → nilai, baris demi baris */
@@ -1912,7 +1918,7 @@ const WI_SCENES = [
             wiBgK(c);
             const rows = [["DATs", "DATA SPACE"], ["DATA", "SOUND+LIGHT"], ["NOISE", "IS DATA"]];
             const shown = rows.filter((_, i) => t >= i * 0.32).length;
-            const step = p ? 160 : 92;
+            const step = p ? Math.min(160, (H - 170) / 3) : 92;
             const y0 = H / 2 - ((shown - 1) * step) / 2;
             wiK(c, "Display // DATSPACE", 24, 30, p ? 12 : 9, "#fff", { align: "left", bold: false });
             wiK(c, "Data Space Regular", 24, p ? 46 : 42, p ? 12 : 9, "#fff", { align: "left", bold: false });
@@ -1923,8 +1929,8 @@ const WI_SCENES = [
                 c.fillStyle = WI.pat[4];
                 c.fillRect(0, y + step / 2, W, 1);
                 if (p) {
-                    wiK(c, k, 36, y - 36, 40, "#fff", { align: "left", bold: false });
-                    wiK(c, val, W - 36, y + 30, 64, "#fff", { align: "right", bold: false });
+                    wiK(c, k, 36, y - step * 0.23, 40, "#fff", { align: "left", bold: false });
+                    wiK(c, val, W - 36, y + step * 0.19, 64, "#fff", { align: "right", bold: false });
                 } else {
                     wiK(c, k, 90, y, 78, "#fff", { align: "left", bold: false });
                     wiK(c, val, W - 80, y, 78, "#fff", { align: "right", bold: false });
@@ -1983,13 +1989,13 @@ const WI_SCENES = [
             if (t < 0.9) {
                 wiK(c, "datspace.club", W + 20 - t * (p ? 1900 : 2600), cy + 12, p ? 240 : 360, "#fff", { align: "left", bold: false });
             } else if (p) {
-                wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 60, 68, "#fff", { bold: false });
+                wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 60, wiFitSize(c, "datspace.club", 68, W - 60), "#fff", { bold: false });
                 wiType(c, "a creative exploration space", t, 1.6, cx, cy + 30, 22, { align: "center", cps: 40 });
                 wiType(c, "under MEAI STUDIO", t, 2.3, cx, cy + 62, 22, { align: "center", cps: 40 });
                 wiType(c, "audiovisual // net-art", t, 2.8, cx, cy + 114, 19, { align: "center", cps: 45 });
                 wiType(c, "generative // live set", t, 3.2, cx, cy + 142, 19, { align: "center", cps: 45, cursor: true });
             } else {
-                wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 50, 110, "#fff", { bold: false });
+                wiK(c, wiScramble("datspace.club", t, 0.9, 0.5), cx, cy - 50, wiFitSize(c, "datspace.club", 110, W - 120), "#fff", { bold: false });
                 wiType(c, "a creative exploration space under MEAI STUDIO", t, 1.6, cx, cy + 48, 18, { align: "center", cps: 45 });
                 wiType(c, "audiovisual // net-art // generative // live set", t, 2.3, cx, cy + 80, 16, { align: "center", cps: 45, cursor: true });
             }
@@ -2033,10 +2039,16 @@ function wiInjectStyle() {
 .wi-segs button.done { background: var(--ink, #fff); }
 .wi-segs button.now { background-image: var(--d50); background-color: var(--paper, #000); }
 .wi-label { min-width: 21ch; color: var(--ink, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 700px) {
-    /* di bawah tombol INTERNET ART, di atas strip tombol 88x31 */
-    .content.home-motion { max-width: none; top: 116px; transform: translateX(-50%); }
-    .content.home-motion::before { font-size: 12px; }
+@media (max-width: 768px) {
+    /* ukuran & posisi sama dengan jendela README (.content.home-desc) */
+    .content.home-motion.wi-fit {
+        width: calc(100vw - 32px); height: 68vh; max-width: none; box-sizing: border-box;
+        top: 50%; transform: translate(-50%, -50%);
+        display: flex; flex-direction: column; overflow: hidden;
+    }
+    .content.home-motion::before { font-size: 11px; flex: 0 0 auto; }
+    .content.home-motion.wi-fit .wi-canvas { flex: 0 0 auto; }
+    .content.home-motion.wi-fit .wi-controls { margin-top: auto; }
     .wi-controls { flex-wrap: wrap; gap: 5px; }
     .wi-segs { order: -1; flex: 1 1 100%; min-width: 0; }
     .wi-segs button { height: 14px; }
@@ -2051,28 +2063,33 @@ function wiInjectStyle() {
 function wiResize() {
     if (!WI.cv) return;
     const vw = window.innerWidth, vh = window.innerHeight;
-    /* HP / layar tegak: kanvas 2:3. Layar lebar: 16:9. */
-    WI.port = vw < 700 || vw < vh;
-    WI.W = WI.port ? 540 : 960;
-    WI.H = WI.port ? 810 : 540;
     const ctrl = content.querySelector(".wi-controls");
-    const fit = (w) => Math.floor(Math.max(140, w));
-    let w;
-    if (WI.port && vw <= 700) {
-        /* HP: jendela mulai di 116px (di bawah INTERNET ART) dan berhenti di atas strip 88x31 */
-        const room = vh - 116 - 52 - 30;
-        w = fit(Math.min(540, vw - 36));
-        for (let i = 0; i < 3; i++) {
-            WI.cv.style.width = w + "px";
-            const maxH = room - (ctrl ? ctrl.offsetHeight : 90);
-            w = fit(Math.min(540, vw - 36, (maxH * WI.W) / WI.H));
-        }
-    } else if (WI.port) {
-        w = fit(Math.min(540, vw - 36, ((vh - 300) * 2) / 3));
+    const fit = (v) => Math.floor(Math.max(140, v));
+    const narrow = vw <= 768;
+    content.classList.toggle("wi-fit", narrow);
+    let w, h;
+    if (narrow) {
+        /* HP: jendela = ukuran jendela README; kanvas mengisi ruang di dalamnya */
+        WI.port = true;
+        WI.W = 540;
+        WI.cv.style.width = "10px";
+        WI.cv.style.height = "10px";
+        const box = content.getBoundingClientRect();
+        const bar = parseFloat(getComputedStyle(content, "::before").height) || 28;
+        w = Math.floor(box.width - 2);
+        h = Math.floor(box.height - 2 - (bar + 1) - 1 - (ctrl ? ctrl.offsetHeight : 64));
+        h = Math.max(120, h);
+        WI.H = Math.round((WI.W * h) / w);
     } else {
-        w = fit(Math.min(1000, vw - (vw < 900 ? 48 : 160), ((vh - 260) * 16) / 9));
+        /* layar lebar 16:9, tablet tegak 2:3 */
+        WI.port = vw < vh;
+        WI.W = WI.port ? 540 : 960;
+        WI.H = WI.port ? 810 : 540;
+        w = WI.port
+            ? fit(Math.min(540, vw - 36, ((vh - 300) * 2) / 3))
+            : fit(Math.min(1000, vw - (vw < 900 ? 48 : 160), ((vh - 260) * 16) / 9));
+        h = Math.round((w * WI.H) / WI.W);
     }
-    const h = Math.round((w * WI.H) / WI.W);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     WI.cv.style.width = w + "px";
     WI.cv.style.height = h + "px";
@@ -2126,6 +2143,7 @@ function wiKey(e) {
 function openWhatIsMotion() {
     stopWhatIsMotion();
     wiInjectStyle();
+    WI_FONT = getComputedStyle(document.body).fontFamily || WI_FONT;
 
     content.className = "content home-motion";
     content.dataset.title = "C:\\DATS\\WHAT_IS.EXE";
