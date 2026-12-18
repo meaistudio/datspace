@@ -1062,7 +1062,7 @@ if (currentTab === "HOME") {
                     </a>
                     <br><br>
                     <a href="${EVENT_DATA.registrationLink}" target="_blank" class="clickable" style="font-weight:bold;">
-                        // REGISTRASI
+                        // LINK TEMPLATE KARYA
                     </a>
                 </div>
             </div>
